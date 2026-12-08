@@ -202,17 +202,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const meta = (authUser.user_metadata || {}) as {
         full_name?: string;
         username?: string;
-        role?: UserProfile['role'];
       };
       const fullName =
         profileRow?.full_name || meta.full_name || meta.username || authUser.email?.split('@')[0] || 'Campaign Studio User';
-      const role: UserProfile['role'] = profileRow?.role || meta.role || 'student';
+      // Security: always trust the server-side profiles.role column (never client metadata)
+      const role: UserProfile['role'] = (profileRow?.role as UserProfile['role']) || 'student';
 
       if (!profileRow) {
         await supabase!.from('profiles').upsert({
           id: authUser.id,
           full_name: fullName,
-          role,
+          role: 'student',
         });
       }
 

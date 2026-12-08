@@ -1,17 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { Coffee, Loader2, Lock, ShieldCheck } from 'lucide-react';
+import { Coffee, GraduationCap, KeyRound, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
 
 interface SupabaseAuthGateProps {
   children: React.ReactNode;
 }
 
-const SYNTHETIC_DOMAIN = 'campaignstudio.local';
+// Valid non-personal domain accepted by Supabase Auth's strict email validator
+// (never emailed; students never enter a personal or college email address).
+const SYNTHETIC_DOMAIN = 'campaignstudio.app';
 
 /**
  * Converts a simple classroom username (e.g. "maya.p26") into an internal Supabase auth identifier
  * so students never have to provide a personal or college email address.
- * If a teacher enters a real email containing "@", it is passed through unchanged.
+ * If a teacher prefers entering a real email containing "@", it is passed through unchanged.
  */
 function toAuthIdentifier(rawInput: string): { identifier: string; username: string; error?: string } {
   const cleaned = rawInput.trim().toLowerCase();
@@ -35,18 +37,22 @@ function toAuthIdentifier(rawInput: string): { identifier: string; username: str
 }
 
 /**
- * When Supabase credentials are configured in .env.local, requires a real Supabase Auth session
- * using privacy-first usernames (no student email required). In Demo Mode, renders children directly.
+ * When Supabase credentials are configured, requires a real Supabase Auth session
+ * using privacy-first usernames (no student email required) and a server-verified
+ * Teacher Access Code for staff accounts. In Demo Mode, renders children directly.
  */
 export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) => {
   const [checking, setChecking] = useState(isSupabaseConfigured);
   const [signedIn, setSignedIn] = useState(!isSupabaseConfigured);
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [isStaffSignup, setIsStaffSignup] = useState(false);
+
   const [usernameInput, setUsernameInput] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [role, setRole] = useState<'student' | 'teacher'>('student');
   const [joinCode, setJoinCode] = useState('');
+  const [teacherCode, setTeacherCode] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ text: string; tone: 'error' | 'info' } | null>(null);
 
@@ -62,7 +68,7 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  if (!isSupabaseConfigured || signedIn) {
+  if (!isSupabaseConfigured || (signedIn && !submitting)) {
     return <>{children}</>;
   }
 
@@ -93,6 +99,11 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
       return;
     }
 
+    if (mode === 'signup' && isStaffSignup && !teacherCode.trim()) {
+      setMessage({ text: 'Please enter the private Teacher Access Code.', tone: 'error' });
+      return;
+    }
+
     setSubmitting(true);
     try {
       if (mode === 'signin') {
@@ -103,7 +114,7 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
         if (error) {
           if (error.message.toLowerCase().includes('email not confirmed')) {
             throw new Error(
-              'Account is waiting for email confirmation. Teacher setup tip: turn OFF "Confirm email" in Supabase → Authentication → Providers → Email so username accounts sign in immediately.',
+              'Account is waiting for confirmation. Teacher setup: turn OFF "Confirm email" in Supabase → Authentication → Providers → Email so username accounts sign in immediately.',
             );
           }
           if (error.message.toLowerCase().includes('invalid login credentials')) {
@@ -120,7 +131,6 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
             data: {
               full_name: cleanName,
               username: parsed.username,
-              role,
             },
           },
         });
@@ -132,17 +142,36 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
         }
 
         if (data.user && data.session) {
+          // Always create base student profile first (enforced by RLS)
           await supabase.from('profiles').upsert({
             id: data.user.id,
             full_name: cleanName,
-            role,
+            role: 'student',
           });
-          if (role === 'student' && joinCode.trim()) {
+
+          if (isStaffSignup) {
+            // Verify secret Teacher Access Code server-side in PostgreSQL
+            const { data: rpcData, error: rpcErr } = await supabase.rpc('claim_teacher_role', {
+              p_teacher_code: teacherCode.trim(),
+            });
+            const rpcRes = rpcData as { ok?: boolean; message?: string } | null;
+            if (rpcErr || !rpcRes?.ok) {
+              await supabase.auth.signOut();
+              throw new Error(
+                rpcErr?.message?.includes('claim_teacher_role')
+                  ? 'Teacher verification is not configured yet. Please run migration 004_secure_teacher_roles.sql in Supabase SQL Editor.'
+                  : rpcRes?.message || 'Incorrect Teacher Access Code. Account was not granted teacher permissions.',
+              );
+            }
+            // Refresh session so AppProvider immediately reads the newly granted teacher role
+            await supabase.auth.refreshSession();
+          } else if (joinCode.trim()) {
             await supabase.rpc('join_class_by_code', { p_join_code: joinCode.trim().toUpperCase() });
+            await supabase.auth.refreshSession();
           }
         } else {
           setMessage({
-            text: 'Account created! If you are not signed in automatically, ask your teacher to turn OFF "Confirm email" in Supabase Authentication settings so username accounts work without email.',
+            text: 'Account created! To allow instant username sign-in without email, ask your teacher to turn OFF "Confirm email" in Supabase → Authentication → Providers → Email.',
             tone: 'info',
           });
         }
@@ -174,7 +203,7 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
         <div className="mt-4 flex items-start gap-2 rounded-xl border border-[#3D6B52]/25 bg-[#3D6B52]/8 px-3.5 py-2.5 text-xs text-[#234533]">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#3D6B52]" />
           <p>
-            <strong>Privacy-first login:</strong> Students do <strong>not</strong> need a college or personal email address. Choose a simple username and display name only.
+            <strong>Privacy-first login:</strong> Just choose a simple <strong>username</strong> and password — no college or personal email address is needed.
           </p>
         </div>
 
@@ -183,6 +212,7 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
             type="button"
             onClick={() => {
               setMode('signin');
+              setIsStaffSignup(false);
               setMessage(null);
             }}
             className={`flex-1 rounded-lg py-2 ${mode === 'signin' ? 'bg-[#1E2D45] text-white' : 'text-[#5F5048]'}`}
@@ -197,27 +227,47 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
             }}
             className={`flex-1 rounded-lg py-2 ${mode === 'signup' ? 'bg-[#1E2D45] text-white' : 'text-[#5F5048]'}`}
           >
-            Create Account
+            Create Student Account
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
           {mode === 'signup' && (
             <>
-              <div>
-                <label htmlFor="auth-role" className="block text-xs font-bold text-[#2C1E18]">
-                  I am a...
-                </label>
-                <select
-                  id="auth-role"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as 'student' | 'teacher')}
-                  className="mt-1 w-full rounded-xl border border-[#D8CBBF] bg-[#FAF7F2] px-3.5 py-2.5 text-sm font-medium"
-                >
-                  <option value="student">Student</option>
-                  <option value="teacher">Teacher / Administrator</option>
-                </select>
-              </div>
+              {isStaffSignup && (
+                <div className="rounded-xl border border-[#1E2D45]/25 bg-[#1E2D45]/5 p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E2D45]">
+                      <GraduationCap className="h-4 w-4" />
+                      Teacher Registration (Protected)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsStaffSignup(false);
+                        setTeacherCode('');
+                      }}
+                      className="text-[11px] font-semibold text-[#5F5048] hover:underline"
+                    >
+                      Back to Student
+                    </button>
+                  </div>
+                  <div>
+                    <label htmlFor="auth-teacher-code" className="block text-xs font-bold text-[#2C1E18]">
+                      Private Teacher Access Code *
+                    </label>
+                    <input
+                      id="auth-teacher-code"
+                      type="password"
+                      required
+                      value={teacherCode}
+                      onChange={(e) => setTeacherCode(e.target.value)}
+                      placeholder="Enter staff verification code"
+                      className="mt-1 w-full rounded-xl border border-[#D8CBBF] bg-white px-3.5 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label htmlFor="auth-display-name" className="block text-xs font-bold text-[#2C1E18]">
@@ -235,7 +285,7 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
                 />
               </div>
 
-              {role === 'student' && (
+              {!isStaffSignup && (
                 <div>
                   <label htmlFor="auth-join-code" className="block text-xs font-bold text-[#2C1E18]">
                     Group Join Code (optional — e.g. GROUP-A-26 or GROUP-B-26)
@@ -255,7 +305,7 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
 
           <div>
             <label htmlFor="auth-username" className="block text-xs font-bold text-[#2C1E18]">
-              Username (no email required)
+              Username (no email needed)
             </label>
             <input
               id="auth-username"
@@ -310,8 +360,29 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#B85D3B] py-2.5 text-sm font-semibold text-white hover:bg-[#9E4C2D] disabled:opacity-60"
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-            {mode === 'signin' ? 'Sign In to Campaign Studio' : 'Create Classroom Account'}
+            {mode === 'signin'
+              ? 'Sign In to Campaign Studio'
+              : isStaffSignup
+                ? 'Verify Code & Create Teacher Account'
+                : 'Create Student Account'}
           </button>
+
+          {/* Discreet staff registration link */}
+          {mode === 'signup' && !isStaffSignup && (
+            <div className="pt-2 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsStaffSignup(true);
+                  setMessage(null);
+                }}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#5F5048] hover:text-[#1E2D45] hover:underline"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                Registering as a Teacher? Enter Staff Code
+              </button>
+            </div>
+          )}
         </form>
       </div>
     </div>

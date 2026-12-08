@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <rect width="800" height="600" fill="#1E2D45"/>
+  <circle cx="690" cy="110" r="180" fill="#B85D3B" opacity="0.22"/>
+  <circle cx="110" cy="510" r="150" fill="#3D6B52" opacity="0.25"/>
+  <rect x="64" y="64" width="672" height="472" rx="24" fill="#FAF7F2"/>
+  <rect x="96" y="102" width="190" height="36" rx="18" fill="#B85D3B"/>
+  <text x="191" y="125" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="14" font-weight="bold">STUDENT STUDY DEAL</text>
+  <text x="96" y="218" fill="#2C1E18" font-family="Georgia, serif" font-size="52" font-weight="bold">Coffee + Pastry</text>
+  <text x="96" y="280" fill="#B85D3B" font-family="Georgia, serif" font-size="56" font-weight="bold">£5.50</text>
+  <text x="96" y="335" fill="#4A3E38" font-family="sans-serif" font-size="21">Monday to Thursday • 08:30 – 15:00</text>
+  <text x="96" y="370" fill="#5C504A" font-family="sans-serif" font-size="18">Free high-speed Wi-Fi • Plug sockets at every booth</text>
+  <rect x="96" y="420" width="315" height="58" rx="14" fill="#1E2D45"/>
+  <text x="253" y="455" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="18" font-weight="bold">Show Student ID • Book Online</text>
+  <!-- Decorative coffee cup icon -->
+  <g transform="translate(540,210)">
+    <circle cx="80" cy="80" r="88" fill="#F2E7DB"/>
+    <rect x="42" y="54" width="68" height="62" rx="12" fill="#B85D3B"/>
+    <path d="M110,66 C132,66 132,102 110,102" fill="none" stroke="#B85D3B" stroke-width="10" stroke-linecap="round"/>
+    <path d="M58,42 Q66,24 58,12 M78,42 Q86,24 78,12 M96,42 Q104,24 96,12" fill="none" stroke="#1E2D45" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</svg>

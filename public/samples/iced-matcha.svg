@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EDF4EE"/>
+      <stop offset="100%" stop-color="#F7EFE4"/>
+    </linearGradient>
+    <linearGradient id="matcha" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5B8F5E"/>
+      <stop offset="55%" stop-color="#87B37E"/>
+      <stop offset="100%" stop-color="#F2EAE0"/>
+    </linearGradient>
+    <linearGradient id="coldbrew" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4A2A18"/>
+      <stop offset="65%" stop-color="#8A5434"/>
+      <stop offset="100%" stop-color="#E5C8AC"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="660" cy="110" r="95" fill="#FBE5B8" opacity="0.55"/>
+  <!-- Terrace table -->
+  <rect x="0" y="435" width="800" height="165" fill="#D9C3AC"/>
+  <rect x="0" y="435" width="800" height="10" fill="#BFA489"/>
+  <!-- Glass 1: Iced Oat Matcha -->
+  <g transform="translate(210,145)">
+    <path d="M20,30 L160,30 L142,315 L38,315 Z" fill="#FFFFFF" opacity="0.5" stroke="#53665A" stroke-width="4"/>
+    <path d="M27,65 L153,65 L138,308 L42,308 Z" fill="url(#matcha)"/>
+    <!-- Ice cubes -->
+    <rect x="48" y="85" width="38" height="34" rx="6" fill="#FFFFFF" opacity="0.55" transform="rotate(-8 67 102)"/>
+    <rect x="96" y="95" width="36" height="32" rx="6" fill="#FFFFFF" opacity="0.5" transform="rotate(10 114 111)"/>
+    <rect x="65" y="135" width="38" height="34" rx="6" fill="#FFFFFF" opacity="0.45" transform="rotate(6 84 152)"/>
+    <!-- Bamboo straw -->
+    <rect x="108" y="-35" width="12" height="320" rx="6" fill="#C99A63" transform="rotate(8 114 120)"/>
+    <!-- Condensation drops -->
+    <circle cx="52" cy="220" r="4" fill="#FFFFFF" opacity="0.8"/>
+    <circle cx="128" cy="195" r="5" fill="#FFFFFF" opacity="0.75"/>
+    <circle cx="115" cy="260" r="3.5" fill="#FFFFFF" opacity="0.8"/>
+  </g>
+  <!-- Glass 2: Iced Cold Brew -->
+  <g transform="translate(430,175)">
+    <path d="M18,25 L150,25 L134,285 L34,285 Z" fill="#FFFFFF" opacity="0.45" stroke="#4D3324" stroke-width="4"/>
+    <path d="M24,60 L144,60 L130,279 L38,279 Z" fill="url(#coldbrew)"/>
+    <rect x="44" y="82" width="34" height="30" rx="6" fill="#FFFFFF" opacity="0.42" transform="rotate(7 61 97)"/>
+    <rect x="88" y="90" width="34" height="30" rx="6" fill="#FFFFFF" opacity="0.38" transform="rotate(-9 105 105)"/>
+    <rect x="98" y="-28" width="11" height="290" rx="5" fill="#1E2D45" transform="rotate(-7 103 115)"/>
+  </g>
+  <!-- Minimal botanical badge -->
+  <rect x="60" y="52" width="235" height="58" rx="29" fill="#FFFFFF" opacity="0.92"/>
+  <circle cx="94" cy="81" r="16" fill="#3D6B52"/>
+  <text x="122" y="77" fill="#2C1E18" font-family="sans-serif" font-size="14" font-weight="bold">SEASONAL ICED MENU</text>
+  <text x="122" y="96" fill="#5D514A" font-family="sans-serif" font-size="12">Oat Matcha &amp; Cold Brew • From £3.80</text>
+</svg>

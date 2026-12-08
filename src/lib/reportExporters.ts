@@ -24,6 +24,7 @@ import {
 import {
   BUSINESS_PURPOSE_LABELS,
   POST_FORMAT_LABELS,
+  resolveAssetUrl,
   SIMULATED_PLATFORMS,
   UNIT8_CRITERIA_INDEX,
 } from './constants';
@@ -52,7 +53,7 @@ async function rasteriseImageToPng(
       el.crossOrigin = 'anonymous';
       el.onload = () => resolve(el);
       el.onerror = () => reject(new Error('Image load failed'));
-      el.src = url;
+      el.src = resolveAssetUrl(url, '');
     });
 
     const ratio = Math.min(maxWidth / Math.max(1, img.naturalWidth || maxWidth), maxHeight / Math.max(1, img.naturalHeight || maxHeight), 1);

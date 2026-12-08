@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { AppTab } from '../types/campaign';
+import { resolveAssetUrl } from '../lib/constants';
 import { useApp } from '../lib/store';
 import { computeStageProgress } from '../lib/progressUtils';
 import { aggregateCampaignMetrics, getPrimaryMetricForObjective } from '../lib/simulationEngine';
@@ -77,7 +78,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
         <div className="flex flex-col gap-5 p-6 md:flex-row md:items-center md:justify-between">
           <div className="flex items-start gap-4">
             <img
-              src={activeCampaign.cafeProfile.logoUrl || '/samples/cafe-logo.svg'}
+              src={resolveAssetUrl(activeCampaign.cafeProfile.logoUrl)}
               alt={`${activeCampaign.cafeProfile.cafeName} logo`}
               className="h-16 w-16 shrink-0 rounded-2xl border border-[#E6DCD2] object-cover shadow-xs"
             />

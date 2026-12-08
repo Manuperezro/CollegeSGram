@@ -21,6 +21,7 @@ import {
 import {
   BUSINESS_PURPOSE_LABELS,
   POST_FORMAT_LABELS,
+  resolveAssetUrl,
   SAMPLE_CAFE_ASSETS,
   SIMULATED_PLATFORMS,
 } from '../lib/constants';
@@ -352,7 +353,7 @@ export const ContentPlannerView: React.FC = () => {
                 {/* Thumbnail */}
                 {post.mediaUrl && (
                   <img
-                    src={post.mediaUrl}
+                    src={resolveAssetUrl(post.mediaUrl, '')}
                     alt={post.mediaAlt || 'Post thumbnail'}
                     className="h-24 w-full shrink-0 rounded-xl border border-[#E6DCD2] object-cover md:h-20 md:w-24"
                   />
@@ -592,7 +593,7 @@ export const ContentPlannerView: React.FC = () => {
                         }`}
                         title={asset.label}
                       >
-                        <img src={asset.url} alt={asset.alt} className="h-14 w-full object-cover" />
+                        <img src={resolveAssetUrl(asset.url)} alt={asset.alt} className="h-14 w-full object-cover" />
                       </button>
                     ))}
                   </div>

@@ -18,6 +18,7 @@ import { CampaignPost, SimulatedAnalytics } from '../types/campaign';
 import {
   BUSINESS_PURPOSE_LABELS,
   POST_FORMAT_LABELS,
+  resolveAssetUrl,
   SIMULATED_PLATFORMS,
 } from '../lib/constants';
 import { useApp } from '../lib/store';
@@ -132,7 +133,7 @@ export const PostPreviewCard: React.FC<PostPreviewCardProps> = ({
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-3">
           <img
-            src={post.cafeLogoUrl || '/samples/cafe-logo.svg'}
+            src={resolveAssetUrl(post.cafeLogoUrl)}
             alt={`${post.cafeName} profile logo`}
             className="h-10 w-10 rounded-full border border-[#E6DCD2] object-cover"
           />
@@ -170,7 +171,7 @@ export const PostPreviewCard: React.FC<PostPreviewCardProps> = ({
       {post.mediaUrl && (
         <div className="relative bg-[#F3ECE4]">
           <img
-            src={post.mediaUrl}
+            src={resolveAssetUrl(post.mediaUrl, '')}
             alt={post.mediaAlt || `Campaign visual for ${post.cafeName}`}
             className="max-h-96 w-full object-cover"
           />

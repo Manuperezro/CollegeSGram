@@ -7,7 +7,7 @@ import {
   Users,
 } from 'lucide-react';
 import { SimulatedPlatform } from '../types/campaign';
-import { SIMULATED_PLATFORMS } from '../lib/constants';
+import { resolveAssetUrl, SIMULATED_PLATFORMS } from '../lib/constants';
 import { useApp } from '../lib/store';
 import { PostPreviewCard } from './PostPreviewCard';
 
@@ -79,7 +79,7 @@ export const ClassFeedView: React.FC = () => {
           <div className="flex flex-col gap-4 px-6 pb-6 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex items-end gap-4">
               <img
-                src={activeCampaign.cafeProfile.logoUrl || '/samples/cafe-logo.svg'}
+                src={resolveAssetUrl(activeCampaign.cafeProfile.logoUrl)}
                 alt={`${activeCampaign.cafeProfile.cafeName} logo`}
                 className="-mt-12 h-24 w-24 rounded-2xl border-4 border-white bg-white object-cover shadow-md"
               />

@@ -14,6 +14,7 @@ import { MeasurableTarget, MetricKey } from '../types/campaign';
 import {
   BRAND_COLOUR_PRESETS,
   EXAMPLE_OBJECTIVES,
+  resolveAssetUrl,
   SAMPLE_CAFE_ASSETS,
   TARGET_METRICS,
 } from '../lib/constants';
@@ -286,7 +287,7 @@ export const CampaignSetupView: React.FC = () => {
                           : 'border-[#E6DCD2] bg-white text-[#5F5048]'
                       }`}
                     >
-                      <img src={asset.url} alt="" className="h-6 w-6 rounded object-cover" />
+                      <img src={resolveAssetUrl(asset.url)} alt="" className="h-6 w-6 rounded object-cover" />
                       <span>{asset.label.split(' ')[0]}</span>
                     </button>
                   ))}
@@ -299,7 +300,7 @@ export const CampaignSetupView: React.FC = () => {
                         : 'border-[#E6DCD2] bg-white text-[#5F5048]'
                     }`}
                   >
-                    <img src="/samples/cafe-logo.svg" alt="" className="h-6 w-6 rounded object-cover" />
+                    <img src={resolveAssetUrl('/samples/cafe-logo.svg')} alt="" className="h-6 w-6 rounded object-cover" />
                     <span>Roastery Logo</span>
                   </button>
                 </div>
@@ -544,7 +545,7 @@ export const CampaignSetupView: React.FC = () => {
             </div>
             <div className="px-5 pb-5">
               <img
-                src={logoUrl || '/samples/cafe-logo.svg'}
+                src={resolveAssetUrl(logoUrl)}
                 alt={`${cafeName} logo preview`}
                 className="-mt-10 h-20 w-20 rounded-2xl border-4 border-white bg-white object-cover shadow-md"
               />

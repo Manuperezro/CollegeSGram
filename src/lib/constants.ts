@@ -1,5 +1,18 @@
 import { BusinessPurpose, CampaignVersionStage, MetricKey, PostFormat, SimulatedPlatform } from '../types/campaign';
 
+/**
+ * Resolves bundled sample asset paths cleanly across both local dev (`/`)
+ * and subpath deployments such as GitHub Pages (`/CollegeSGram/`).
+ */
+export function resolveAssetUrl(url: string | undefined | null, fallback = '/samples/cafe-logo.svg'): string {
+  const raw = (url || fallback).trim();
+  if (!raw) return '';
+  if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+  if (base && raw.startsWith(`${base}/`)) return raw;
+  return `${base}/${raw.replace(/^\//, '')}`;
+}
+
 export interface PlatformMeta {
   id: SimulatedPlatform;
   name: string;

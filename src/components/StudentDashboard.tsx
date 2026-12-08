@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
+  BookOpen,
   CalendarDays,
   CheckCircle2,
   Circle,
@@ -113,6 +114,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
           </div>
 
           <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              onClick={() => onSelectTab('guide')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E2D45]/25 bg-[#1E2D45]/5 px-3.5 py-2.5 text-sm font-semibold text-[#1E2D45] hover:bg-[#1E2D45]/10"
+            >
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              How to Use
+            </button>
             {currentUser.role === 'student' && (
               <button
                 type="button"

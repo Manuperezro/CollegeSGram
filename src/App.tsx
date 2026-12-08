@@ -12,6 +12,7 @@ import { AiCoachView } from './components/AiCoachView';
 import { VersionsReflectionView } from './components/VersionsReflectionView';
 import { EvidenceReportView } from './components/EvidenceReportView';
 import { TeacherHubView } from './components/TeacherHubView';
+import { TutorialGuideView } from './components/TutorialGuideView';
 import { SupabaseAuthGate } from './components/SupabaseAuthGate';
 
 const CampaignStudioWorkspace: React.FC = () => {
@@ -46,6 +47,8 @@ const CampaignStudioWorkspace: React.FC = () => {
         return <EvidenceReportView key={activeCampaign.id} />;
       case 'teacher':
         return <TeacherHubView onInspectCampaign={setActiveTab} />;
+      case 'guide':
+        return <TutorialGuideView onSelectTab={setActiveTab} />;
       default:
         return <StudentDashboard onSelectTab={setActiveTab} />;
     }

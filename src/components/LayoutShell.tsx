@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   BarChart3,
+  BookOpen,
   BookOpenCheck,
   CalendarDays,
   CheckCircle2,
@@ -68,6 +69,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
     { id: 'coach', label: 'AI Campaign Coach', icon: Sparkles },
     { id: 'versions', label: 'Versions & Reflection', icon: GitBranch },
     { id: 'report', label: 'Evidence Report', icon: FileDown },
+    { id: 'guide', label: 'Student Tutorial', icon: BookOpen, badge: 'Help' },
   ];
 
   const teacherNav: NavItem[] = [
@@ -76,6 +78,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
     { id: 'dashboard', label: 'Inspect Campaign', icon: LayoutDashboard },
     { id: 'analytics', label: 'Campaign Analytics', icon: BarChart3 },
     { id: 'report', label: 'Student Evidence', icon: BookOpenCheck },
+    { id: 'guide', label: 'Teacher & Student Guide', icon: BookOpen, badge: 'Help' },
   ];
 
   const navItems = isTeacher ? teacherNav : studentNav;

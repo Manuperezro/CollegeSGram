@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRightLeft,
+  BookOpen,
   CheckCircle2,
   Copy,
   Eye,
@@ -137,17 +138,27 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({ onInspectCampaig
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2">
-        <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#1E2D45] px-3 py-1 text-xs font-semibold text-white">
-          <GraduationCap className="h-3.5 w-3.5" />
-          Teacher / Administrator Console
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-2">
+          <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#1E2D45] px-3 py-1 text-xs font-semibold text-white">
+            <GraduationCap className="h-3.5 w-3.5" />
+            Teacher / Administrator Console
+          </div>
+          <h1 className="font-display text-2xl font-bold text-[#2C1E18] sm:text-3xl">
+            Group Management (A / B), Evidence Review & Moderation
+          </h1>
+          <p className="text-sm text-[#5F5048]">
+            Create or delete student groups directly in the database, move students between Group A and Group B, inspect Unit 8 evidence, and moderate classroom interactions.
+          </p>
         </div>
-        <h1 className="font-display text-2xl font-bold text-[#2C1E18] sm:text-3xl">
-          Group Management (A / B), Evidence Review & Moderation
-        </h1>
-        <p className="text-sm text-[#5F5048]">
-          Create or delete student groups directly in the database, move students between Group A and Group B, inspect Unit 8 evidence, and moderate classroom interactions.
-        </p>
+        <button
+          type="button"
+          onClick={() => onInspectCampaign('guide')}
+          className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-[#1E2D45]/25 bg-white px-4 py-2.5 text-xs font-semibold text-[#1E2D45] shadow-xs hover:border-[#B85D3B]"
+        >
+          <BookOpen className="h-4 w-4" aria-hidden="true" />
+          Teacher & Student Guide
+        </button>
       </div>
 
       {/* Explicit non-grading reminder */}

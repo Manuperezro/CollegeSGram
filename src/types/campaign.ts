@@ -319,4 +319,5 @@ export type AppTab =
   | 'coach'
   | 'versions'
   | 'report'
-  | 'teacher';
+  | 'teacher'
+  | 'guide';

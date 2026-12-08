@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ArrowLeftRight,
   BarChart3,
   BookOpen,
   BookOpenCheck,
@@ -42,6 +43,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
   const {
     isSupabaseMode,
     currentUser,
+    actualUserRole,
+    teacherPreviewAsStudent,
+    toggleTeacherStudentView,
     users,
     currentClass,
     activeCampaign,
@@ -287,6 +291,23 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
                 </div>
               ) : (
                 <>
+                  {(actualUserRole === 'teacher' || actualUserRole === 'admin') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toggleTeacherStudentView();
+                        onSelectTab(teacherPreviewAsStudent ? 'teacher' : 'dashboard');
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                        teacherPreviewAsStudent
+                          ? 'border-[#B85D3B] bg-[#B85D3B] text-white hover:bg-[#9E4C2D]'
+                          : 'border-[#1E2D45]/30 bg-white text-[#1E2D45] hover:border-[#B85D3B]'
+                      }`}
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{teacherPreviewAsStudent ? 'Back to Teacher View' : 'Student View'}</span>
+                    </button>
+                  )}
                   <div className="flex items-center gap-2 rounded-full border border-[#E6DCD2] bg-white py-1 pl-1.5 pr-3">
                     <span
                       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
@@ -299,7 +320,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
                         {currentUser.fullName}
                       </span>
                       <span className="block text-[10px] font-semibold capitalize text-[#5F5048]">
-                        {currentUser.role}
+                        {teacherPreviewAsStudent ? 'Teacher (Student Preview)' : currentUser.role}
                       </span>
                     </div>
                   </div>

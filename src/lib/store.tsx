@@ -32,6 +32,9 @@ interface PersistedState {
 interface AppContextValue {
   isSupabaseMode: boolean;
   currentUser: UserProfile;
+  actualUserRole: UserProfile['role'];
+  teacherPreviewAsStudent: boolean;
+  toggleTeacherStudentView: () => void;
   users: Record<string, UserProfile>;
   classes: Classroom[];
   currentClass: Classroom | undefined;
@@ -109,6 +112,7 @@ function generateJoinCode(): string {
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<PersistedState>(loadInitialState);
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>('camp-maya-harbourside');
+  const [teacherPreviewAsStudent, setTeacherPreviewAsStudent] = useState<boolean>(false);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'info' | 'error' } | null>(null);
 
   const refreshClasses = async () => {
@@ -193,11 +197,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const authUser = userData?.user;
       if (!authUser || !active) return;
 
-      const { data: profileRow } = await supabase!
+      let profileRow: { id: string; full_name: string; role: string } | null = null;
+      const { data: directProfile, error: directErr } = await supabase!
         .from('profiles')
         .select('id, full_name, role')
         .eq('id', authUser.id)
         .maybeSingle();
+
+      if (!directErr && directProfile) {
+        profileRow = directProfile;
+      } else {
+        // Fallback to non-recursive SECURITY DEFINER RPC
+        const { data: rpcRows } = await supabase!.rpc('get_my_profile');
+        if (Array.isArray(rpcRows) && rpcRows.length > 0) {
+          profileRow = rpcRows[0];
+        }
+      }
 
       const meta = (authUser.user_metadata || {}) as {
         full_name?: string;
@@ -208,8 +223,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Security: always trust the server-side profiles.role column (never client metadata)
       const role: UserProfile['role'] = (profileRow?.role as UserProfile['role']) || 'student';
 
-      if (!profileRow) {
-        await supabase!.from('profiles').upsert({
+      if (!profileRow && !directErr) {
+        await supabase!.from('profiles').insert({
           id: authUser.id,
           full_name: fullName,
           role: 'student',
@@ -302,7 +317,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 3600);
   };
 
-  const currentUser = state.users[state.currentUserId] || DEMO_USERS['student-maya'];
+  const rawCurrentUser = state.users[state.currentUserId] || DEMO_USERS['student-maya'];
+  const actualUserRole = rawCurrentUser.role;
+  const isActuallyTeacher = actualUserRole === 'teacher' || actualUserRole === 'admin';
+
+  // Teachers can safely preview the exact Student interface and switch straight back to Teacher Hub
+  const currentUser: UserProfile = useMemo(
+    () =>
+      isActuallyTeacher && teacherPreviewAsStudent
+        ? { ...rawCurrentUser, role: 'student' }
+        : rawCurrentUser,
+    [rawCurrentUser, isActuallyTeacher, teacherPreviewAsStudent],
+  );
+
+  const toggleTeacherStudentView = () => {
+    if (!isActuallyTeacher) return;
+    setTeacherPreviewAsStudent((prev) => {
+      const next = !prev;
+      showToast(
+        next ? 'Switched to Student Preview mode.' : 'Returned to Teacher Hub view.',
+        'info',
+      );
+      return next;
+    });
+  };
 
   const currentClass = useMemo(() => {
     if (currentUser.role === 'teacher' || currentUser.role === 'admin') {
@@ -967,6 +1005,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         isSupabaseMode: isSupabaseConfigured,
         currentUser,
+        actualUserRole,
+        teacherPreviewAsStudent,
+        toggleTeacherStudentView,
         users: state.users,
         classes: state.classes,
         currentClass,

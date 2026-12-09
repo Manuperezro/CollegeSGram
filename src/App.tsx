@@ -36,7 +36,7 @@ const CampaignStudioWorkspace: React.FC = () => {
       case 'planner':
         return <ContentPlannerView key={activeCampaign.id} />;
       case 'feed':
-        return <ClassFeedView />;
+        return <ClassFeedView onSelectTab={setActiveTab} />;
       case 'analytics':
         return <AnalyticsSeoView key={activeCampaign.id} />;
       case 'coach':

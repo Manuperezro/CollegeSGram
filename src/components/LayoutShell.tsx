@@ -8,15 +8,15 @@ import {
   CheckCircle2,
   ClipboardList,
   Coffee,
+  Compass,
   FileDown,
   FlaskConical,
   GitBranch,
   GraduationCap,
+  Home,
   KeyRound,
-  LayoutDashboard,
   LogOut,
   Menu,
-  MessageSquareHeart,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppTab } from '../types/campaign';
+import { resolveAssetUrl } from '../lib/constants';
 import { useApp } from '../lib/store';
 
 interface LayoutShellProps {
@@ -35,6 +36,7 @@ interface LayoutShellProps {
 interface NavItem {
   id: AppTab;
   label: string;
+  mobileLabel?: string;
   icon: React.FC<{ className?: string }>;
   badge?: string;
 }
@@ -49,6 +51,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
     users,
     currentClass,
     activeCampaign,
+    classFeedPosts,
     switchDemoUser,
     joinClassByCode,
     resetDemoWorkspace,
@@ -63,33 +66,66 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
 
   const isTeacher = currentUser.role === 'teacher' || currentUser.role === 'admin';
 
-  const studentNav: NavItem[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'setup', label: 'Café & Objectives', icon: Store },
-    { id: 'plan', label: 'Campaign Plan', icon: ClipboardList },
-    { id: 'planner', label: 'Content Planner', icon: CalendarDays },
-    { id: 'feed', label: 'Class Feed', icon: MessageSquareHeart, badge: 'Sim' },
-    { id: 'analytics', label: 'Analytics & SEO', icon: BarChart3 },
+  // Clean social-app primary navigation for students
+  const studentPrimaryNav: NavItem[] = [
+    { id: 'dashboard', label: 'Home', mobileLabel: 'Home', icon: Home },
+    {
+      id: 'feed',
+      label: 'Class Feed',
+      mobileLabel: 'Feed',
+      icon: Compass,
+      badge: classFeedPosts.length > 0 ? String(classFeedPosts.length) : undefined,
+    },
+    { id: 'plan', label: 'My Campaign', mobileLabel: 'Campaign', icon: ClipboardList },
+    { id: 'planner', label: 'Content Planner', mobileLabel: 'Planner', icon: CalendarDays },
+    { id: 'analytics', label: 'Analytics', mobileLabel: 'Stats', icon: BarChart3 },
+    { id: 'report', label: 'Evidence Report', mobileLabel: 'Report', icon: FileDown },
+    { id: 'setup', label: 'Café Profile', mobileLabel: 'Profile', icon: Store },
+  ];
+
+  // Secondary learning tools (kept 1-click accessible without cluttering the main list)
+  const studentToolsNav: NavItem[] = [
     { id: 'coach', label: 'AI Campaign Coach', icon: Sparkles },
     { id: 'versions', label: 'Versions & Reflection', icon: GitBranch },
-    { id: 'report', label: 'Evidence Report', icon: FileDown },
-    { id: 'guide', label: 'Student Tutorial', icon: BookOpen, badge: 'Help' },
+    { id: 'guide', label: 'Student Guide', icon: BookOpen },
   ];
 
-  const teacherNav: NavItem[] = [
-    { id: 'teacher', label: 'Teacher Hub', icon: GraduationCap },
-    { id: 'feed', label: 'Moderate Class Feed', icon: ShieldCheck },
-    { id: 'dashboard', label: 'Inspect Campaign', icon: LayoutDashboard },
-    { id: 'analytics', label: 'Campaign Analytics', icon: BarChart3 },
-    { id: 'report', label: 'Student Evidence', icon: BookOpenCheck },
-    { id: 'guide', label: 'Teacher & Student Guide', icon: BookOpen, badge: 'Help' },
+  const teacherPrimaryNav: NavItem[] = [
+    { id: 'teacher', label: 'Teacher Hub', mobileLabel: 'Hub', icon: GraduationCap },
+    {
+      id: 'feed',
+      label: 'Class Feed',
+      mobileLabel: 'Feed',
+      icon: ShieldCheck,
+      badge: classFeedPosts.length > 0 ? String(classFeedPosts.length) : undefined,
+    },
+    { id: 'dashboard', label: 'Inspect Campaign', mobileLabel: 'Campaign', icon: Home },
+    { id: 'analytics', label: 'Analytics', mobileLabel: 'Stats', icon: BarChart3 },
+    { id: 'report', label: 'Student Evidence', mobileLabel: 'Evidence', icon: BookOpenCheck },
   ];
 
-  const navItems = isTeacher ? teacherNav : studentNav;
+  const teacherToolsNav: NavItem[] = [
+    { id: 'guide', label: 'Teacher & Student Guide', icon: BookOpen },
+  ];
+
+  const primaryNav = isTeacher ? teacherPrimaryNav : studentPrimaryNav;
+  const toolsNav = isTeacher ? teacherToolsNav : studentToolsNav;
+
+  // Compact 5-item bottom bar for mobile viewports
+  const mobileBottomNav: NavItem[] = isTeacher
+    ? teacherPrimaryNav.slice(0, 5)
+    : [
+        studentPrimaryNav[0], // Home
+        studentPrimaryNav[1], // Class Feed
+        studentPrimaryNav[3], // Planner
+        studentPrimaryNav[4], // Analytics
+        studentPrimaryNav[6], // Café Profile
+      ];
 
   const handleNavClick = (tab: AppTab) => {
     onSelectTab(tab);
     setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleJoinSubmit = async (e: React.FormEvent) => {
@@ -105,30 +141,67 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
     }
   };
 
+  const renderNavButton = (item: NavItem) => {
+    const Icon = item.icon;
+    const active = activeTab === item.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => handleNavClick(item.id)}
+        aria-current={active ? 'page' : undefined}
+        className={`group flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-[14px] font-semibold transition ${
+          active
+            ? 'bg-[#B85D3B] text-white shadow-sm'
+            : 'text-[#4A3B34] hover:bg-[#F5EFE7] hover:text-[#241914]'
+        }`}
+      >
+        <span className="flex items-center gap-3 min-w-0">
+          <Icon
+            className={`h-[18px] w-[18px] shrink-0 ${
+              active ? 'text-white' : 'text-[#7A685E] group-hover:text-[#B85D3B]'
+            }`}
+            aria-hidden="true"
+          />
+          <span className="truncate">{item.label}</span>
+        </span>
+        {item.badge && (
+          <span
+            className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+              active ? 'bg-white/20 text-white' : 'bg-[#F3E9DE] text-[#8F4326]'
+            }`}
+          >
+            {item.badge}
+          </span>
+        )}
+      </button>
+    );
+  };
+
   const sidebarContent = (
-    <div className="flex h-full flex-col overflow-hidden bg-[#1E2D45] text-[#FAF7F2]">
+    <div className="flex h-full flex-col overflow-hidden border-r border-[#E7DDD3] bg-white text-[#241914]">
       {/* Brand header */}
-      <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
+      <div className="flex shrink-0 items-center justify-between px-5 py-5">
         <button
           type="button"
           onClick={() => handleNavClick(isTeacher ? 'teacher' : 'dashboard')}
           className="flex items-center gap-3 text-left"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#B85D3B] text-white shadow-sm">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#B85D3B] text-white shadow-sm">
             <Coffee className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <span className="font-display block text-lg font-bold leading-tight tracking-tight text-white">
+            <span className="font-display block text-[19px] font-bold leading-tight text-[#241914]">
               Campaign Studio
             </span>
-            <span className="block text-[11px] font-medium uppercase tracking-wider text-[#E6C7B3]">
-              Unit 8 Simulator
+            <span className="block text-[11px] font-semibold tracking-wide text-[#8F4326]">
+              Café Marketing Simulator
             </span>
           </div>
         </button>
         <button
           type="button"
-          className="rounded-lg p-1.5 text-white/75 hover:bg-white/10 lg:hidden"
+          className="rounded-xl p-2 text-[#62524A] hover:bg-[#F5EFE7] lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
           aria-label="Close navigation menu"
         >
@@ -136,118 +209,132 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
         </button>
       </div>
 
-      {/* Active café or class card */}
-      <div className="mx-3 mt-3 shrink-0 rounded-xl border border-white/10 bg-white/5 p-3">
-        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#E6C7B3]">
-          <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Classroom Simulation</span>
+      {/* Primary & Tools Navigation (scrollable) */}
+      <div className="flex-1 overflow-y-auto px-3 pb-4">
+        <nav className="space-y-1" aria-label="Main navigation">
+          {primaryNav.map(renderNavButton)}
+        </nav>
+
+        <div className="mt-5 border-t border-[#EFE7DF] pt-4">
+          <p className="px-3.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#8C7B71]">
+            Learning Tools
+          </p>
+          <nav className="space-y-1" aria-label="Learning tools navigation">
+            {toolsNav.map(renderNavButton)}
+          </nav>
         </div>
-        <p className="mt-1 truncate text-sm font-semibold text-white">
-          {isTeacher ? currentClass?.name || 'All Classes' : activeCampaign.cafeProfile.cafeName}
-        </p>
-        <p className="truncate text-xs text-white/70">
-          {currentClass ? `${currentClass.name} • Code: ${currentClass.joinCode}` : 'No group joined'}
-        </p>
       </div>
 
-      {/* Primary scrollable nav */}
-      <nav className="mt-3 flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label="Main navigation">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleNavClick(item.id)}
-              aria-current={active ? 'page' : undefined}
-              className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2 text-sm font-medium transition ${
-                active
-                  ? 'bg-[#B85D3B] text-white shadow-sm'
-                  : 'text-white/80 hover:bg-white/10 hover:text-white'
-              }`}
+      {/* Bottom Active Profile / Class Card */}
+      <div className="shrink-0 border-t border-[#EFE7DF] bg-[#FCF9F5] p-3.5 space-y-2.5">
+        <button
+          type="button"
+          onClick={() => handleNavClick(isTeacher ? 'teacher' : 'setup')}
+          className="flex w-full items-center gap-3 rounded-2xl border border-[#E7DDD3] bg-white p-2.5 text-left hover:border-[#B85D3B]/60"
+        >
+          {!isTeacher ? (
+            <img
+              src={resolveAssetUrl(activeCampaign.cafeProfile.logoUrl)}
+              alt={`${activeCampaign.cafeProfile.cafeName} avatar`}
+              className="h-9 w-9 shrink-0 rounded-full border border-[#E7DDD3] object-cover"
+            />
+          ) : (
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+              style={{ backgroundColor: currentUser.avatarColour }}
             >
-              <span className="flex items-center gap-3">
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{item.label}</span>
-              </span>
-              {item.badge && (
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                    active ? 'bg-white/20 text-white' : 'bg-white/10 text-[#E6C7B3]'
-                  }`}
-                >
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
+              {currentUser.avatarInitials}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-bold text-[#241914]">
+              {isTeacher ? currentUser.fullName : activeCampaign.cafeProfile.cafeName}
+            </p>
+            <p className="truncate text-[11px] text-[#62524A]">
+              {currentClass ? `${currentClass.name} · ${currentClass.joinCode}` : 'No group joined'}
+            </p>
+          </div>
+        </button>
 
-      {/* Compact bottom footer */}
-      {!isTeacher && (
-        <div className="shrink-0 border-t border-white/10 p-3">
+        {!isTeacher && (
           <button
             type="button"
             onClick={() => {
               setJoinFeedback(null);
               setJoinModalOpen(true);
             }}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/5 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E7DDD3] bg-white px-3 py-2 text-xs font-semibold text-[#4A3B34] hover:border-[#B85D3B] hover:text-[#B85D3B]"
           >
             <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Join a Group with Code</span>
+            <span>Join Group with Code</span>
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-[#2C1E18] lg:flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:sticky lg:top-0 lg:block lg:h-screen lg:w-72 lg:shrink-0">
+    <div className="min-h-screen overflow-x-hidden bg-[#F9F6F1] text-[#241914] lg:flex">
+      {/* Desktop Left Navigation Rail */}
+      <aside className="hidden lg:sticky lg:top-0 lg:block lg:h-screen lg:w-64 lg:shrink-0">
         {sidebarContent}
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Slide-out Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+        <div
+          className="fixed inset-0 z-50 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#241914]/45 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
           <div className="relative z-10 h-full w-72 max-w-[85vw]">{sidebarContent}</div>
         </div>
       )}
 
-      {/* Main Content Column */}
+      {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Context Banner — Always visible user & Sign Out controls at top right */}
-        <header className="sticky top-0 z-30 border-b border-[#E6DCD2] bg-[#FAF7F2]/95 backdrop-blur-sm">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-            <div className="flex items-center gap-2.5">
+        {/* Compact Sticky Top Bar */}
+        <header className="sticky top-0 z-30 border-b border-[#E7DDD3] bg-white/90 backdrop-blur-md">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="rounded-lg border border-[#E6DCD2] bg-white p-2 text-[#2C1E18] hover:bg-[#F3ECE4] lg:hidden"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E7DDD3] bg-white text-[#241914] hover:bg-[#F5EFE7] lg:hidden"
                 aria-label="Open navigation menu"
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B85D3B]/30 bg-[#B85D3B]/10 px-3 py-1 text-xs font-semibold text-[#8F4326]">
+
+              {/* Mobile brand mark */}
+              <button
+                type="button"
+                onClick={() => handleNavClick(isTeacher ? 'teacher' : 'dashboard')}
+                className="flex items-center gap-2 lg:hidden"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#B85D3B] text-white">
+                  <Coffee className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="font-display text-base font-bold text-[#241914]">Campaign Studio</span>
+              </button>
+
+              {/* Simulation & mode pills */}
+              <div className="hidden items-center gap-2 sm:flex">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B85D3B]/25 bg-[#B85D3B]/8 px-3 py-1 text-xs font-semibold text-[#8F4326]">
                   <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Classroom Simulation Only</span>
-                  <span className="sm:hidden">Simulation</span>
+                  Classroom Simulation
                 </span>
                 {!isSupabaseMode ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-700/25 bg-amber-100/80 px-2.5 py-1 text-xs font-semibold text-amber-950">
-                    Demo Mode
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-700/20 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                    Demo Preview
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-700/25 bg-emerald-100/80 px-2.5 py-1 text-xs font-semibold text-emerald-950">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-700/20 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     <span className="hidden md:inline">Supabase Connected</span>
                   </span>
@@ -255,8 +342,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
               </div>
             </div>
 
-            {/* Right side: Account controls pinned at top */}
-            <div className="flex items-center gap-2.5">
+            {/* Right side account & role controls */}
+            <div className="flex shrink-0 items-center gap-2">
               {!isSupabaseMode ? (
                 <div className="flex items-center gap-1.5">
                   <label htmlFor="top-demo-user-select" className="sr-only">
@@ -271,7 +358,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
                       const nextRole = users[nextId]?.role;
                       onSelectTab(nextRole === 'teacher' || nextRole === 'admin' ? 'teacher' : 'dashboard');
                     }}
-                    className="rounded-xl border border-[#D8CBBF] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#2C1E18]"
+                    className="max-w-[165px] rounded-xl border border-[#E7DDD3] bg-[#F9F6F1] px-2.5 py-1.5 text-xs font-semibold text-[#241914] sm:max-w-none"
                   >
                     {Object.values(users).map((u) => (
                       <option key={u.id} value={u.id}>
@@ -283,7 +370,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
                     type="button"
                     onClick={resetDemoWorkspace}
                     title="Reset sample data"
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#D8CBBF] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#5F5048] hover:bg-[#F3ECE4]"
+                    className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#E7DDD3] bg-white px-2.5 text-xs font-semibold text-[#62524A] hover:bg-[#F5EFE7]"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Reset</span>
@@ -298,17 +385,20 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
                         toggleTeacherStudentView();
                         onSelectTab(teacherPreviewAsStudent ? 'teacher' : 'dashboard');
                       }}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
                         teacherPreviewAsStudent
-                          ? 'border-[#B85D3B] bg-[#B85D3B] text-white hover:bg-[#9E4C2D]'
-                          : 'border-[#1E2D45]/30 bg-white text-[#1E2D45] hover:border-[#B85D3B]'
+                          ? 'border-[#B85D3B] bg-[#B85D3B] text-white hover:bg-[#98492B]'
+                          : 'border-[#E7DDD3] bg-white text-[#241914] hover:border-[#B85D3B]'
                       }`}
                     >
                       <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{teacherPreviewAsStudent ? 'Back to Teacher View' : 'Student View'}</span>
+                      <span className="hidden sm:inline">
+                        {teacherPreviewAsStudent ? 'Back to Teacher View' : 'Student View'}
+                      </span>
                     </button>
                   )}
-                  <div className="flex items-center gap-2 rounded-full border border-[#E6DCD2] bg-white py-1 pl-1.5 pr-3">
+
+                  <div className="hidden items-center gap-2 rounded-full border border-[#E7DDD3] bg-[#F9F6F1] py-1 pl-1.5 pr-3 sm:flex">
                     <span
                       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
                       style={{ backgroundColor: currentUser.avatarColour }}
@@ -316,18 +406,19 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
                       {currentUser.avatarInitials}
                     </span>
                     <div className="leading-tight">
-                      <span className="block max-w-[130px] truncate text-xs font-bold text-[#2C1E18]">
+                      <span className="block max-w-[120px] truncate text-xs font-bold text-[#241914]">
                         {currentUser.fullName}
                       </span>
-                      <span className="block text-[10px] font-semibold capitalize text-[#5F5048]">
-                        {teacherPreviewAsStudent ? 'Teacher (Student Preview)' : currentUser.role}
+                      <span className="block text-[10px] font-semibold capitalize text-[#62524A]">
+                        {teacherPreviewAsStudent ? 'Student Preview' : currentUser.role}
                       </span>
                     </div>
                   </div>
+
                   <button
                     type="button"
                     onClick={() => signOutSupabase()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E2D45] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#B85D3B]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#241914] px-3 py-2 text-xs font-semibold text-white hover:bg-[#B85D3B]"
                   >
                     <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Sign Out</span>
@@ -338,32 +429,67 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
           </div>
         </header>
 
-        {/* Page body */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        {/* Page Body (extra bottom clearance on mobile for bottom nav) */}
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:pb-10">
+          {children}
+        </main>
       </div>
 
-      {/* Join Class Modal */}
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E7DDD3] bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] pt-1.5 backdrop-blur-md lg:hidden"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+          {mobileBottomNav.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavClick(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-semibold ${
+                  active ? 'text-[#B85D3B]' : 'text-[#62524A] hover:text-[#241914]'
+                }`}
+              >
+                <Icon className={`h-5 w-5 ${active ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} aria-hidden="true" />
+                <span className="truncate">{item.mobileLabel || item.label}</span>
+                {active && (
+                  <span className="absolute bottom-0.5 h-1 w-6 rounded-full bg-[#B85D3B]" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Join Group Modal */}
       {joinModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#241914]/50 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="join-class-heading"
         >
-          <div className="w-full max-w-md rounded-2xl border border-[#E6DCD2] bg-white p-6 shadow-xl">
+          <div className="w-full max-w-md rounded-3xl border border-[#E7DDD3] bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between">
               <div>
-                <h2 id="join-class-heading" className="font-display text-xl font-bold text-[#2C1E18]">
+                <h2 id="join-class-heading" className="font-display text-xl font-bold text-[#241914]">
                   Join a Group
                 </h2>
-                <p className="mt-1 text-sm text-[#5F5048]">
-                  Enter the join code given by your teacher (for example <code className="rounded bg-[#F3ECE4] px-1.5 py-0.5 font-semibold">GROUP-A-26</code> or <code className="rounded bg-[#F3ECE4] px-1.5 py-0.5 font-semibold">GROUP-B-26</code>).
+                <p className="mt-1 text-sm text-[#62524A]">
+                  Enter the join code given by your teacher (for example{' '}
+                  <code className="rounded bg-[#F5EFE7] px-1.5 py-0.5 font-semibold text-[#241914]">GROUP-A-26</code>{' '}
+                  or{' '}
+                  <code className="rounded bg-[#F5EFE7] px-1.5 py-0.5 font-semibold text-[#241914]">GROUP-B-26</code>).
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setJoinModalOpen(false)}
-                className="rounded-lg p-1 text-[#5F5048] hover:bg-[#F3ECE4]"
+                className="rounded-xl p-1.5 text-[#62524A] hover:bg-[#F5EFE7]"
                 aria-label="Close modal"
               >
                 <X className="h-5 w-5" />
@@ -372,16 +498,16 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
 
             <form onSubmit={handleJoinSubmit} className="mt-4 space-y-4">
               <div>
-                <label htmlFor="class-join-code" className="block text-sm font-semibold text-[#2C1E18]">
-                  Class Join Code
+                <label htmlFor="class-join-code" className="block text-sm font-semibold text-[#241914]">
+                  Group Join Code
                 </label>
                 <input
                   id="class-join-code"
                   type="text"
                   value={joinCodeInput}
                   onChange={(e) => setJoinCodeInput(e.target.value)}
-                  placeholder="e.g. BTEC-U8-26"
-                  className="mt-1.5 w-full rounded-xl border border-[#D8CBBF] bg-[#FAF7F2] px-3.5 py-2.5 text-sm font-semibold uppercase tracking-wider text-[#2C1E18]"
+                  placeholder="e.g. GROUP-A-26"
+                  className="mt-1.5 w-full rounded-xl border border-[#DDD0C4] bg-[#F9F6F1] px-3.5 py-2.5 text-sm font-semibold uppercase tracking-wider text-[#241914]"
                 />
               </div>
 
@@ -401,15 +527,15 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
                 <button
                   type="button"
                   onClick={() => setJoinModalOpen(false)}
-                  className="rounded-xl border border-[#D8CBBF] px-4 py-2 text-sm font-semibold text-[#2C1E18] hover:bg-[#F3ECE4]"
+                  className="rounded-xl border border-[#DDD0C4] px-4 py-2 text-sm font-semibold text-[#241914] hover:bg-[#F5EFE7]"
                 >
                   Close
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#B85D3B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#9E4C2D]"
+                  className="rounded-xl bg-[#B85D3B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#98492B]"
                 >
-                  Join Class
+                  Join Group
                 </button>
               </div>
             </form>
@@ -422,12 +548,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-lg ${
+          className={`fixed bottom-20 right-4 z-50 flex items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-semibold text-white shadow-lg lg:bottom-6 lg:right-6 ${
             toast.tone === 'error'
               ? 'bg-red-700'
               : toast.tone === 'info'
-                ? 'bg-[#1E2D45]'
-                : 'bg-[#3D6B52]'
+                ? 'bg-[#241914]'
+                : 'bg-[#38664E]'
           }`}
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />

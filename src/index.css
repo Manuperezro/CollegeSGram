@@ -2,24 +2,40 @@
 
 @layer base {
   :root {
-    --bg-cream: #faf7f2;
+    --bg-canvas: #f9f6f1;
     --surface-card: #ffffff;
-    --ink-espresso: #2c1e18;
-    --ink-muted: #5f5048;
-    --brand-terracotta: #b85d3b;
-    --brand-navy: #1e2d45;
-    --brand-sage: #3d6b52;
-    --border-warm: #e6dcd2;
+    --surface-soft: #f5efe7;
+    --ink-espresso: #241914;
+    --ink-muted: #62524a;
+    --accent-terracotta: #b85d3b;
+    --accent-terracotta-dark: #98492b;
+    --accent-sage: #38664e;
+    --border-warm: #e7ddd3;
+  }
+
+  html {
+    scroll-behavior: smooth;
   }
 
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    background-color: var(--bg-cream);
+    background-color: var(--bg-canvas);
     color: var(--ink-espresso);
+    overflow-x: hidden;
   }
 
-  h1, h2, .font-display {
+  h1,
+  h2,
+  .font-display {
     font-family: 'Fraunces', Georgia, serif;
+    letter-spacing: -0.015em;
+  }
+
+  button,
+  a {
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   button:focus-visible,
@@ -27,26 +43,35 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #1e2d45;
+    outline: 2px solid #b85d3b;
     outline-offset: 2px;
   }
 }
 
-/* Custom subtle scrollbars */
+/* Subtle warm scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f3ece4;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d2c2b4;
+  background: #d8c9bc;
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #b59f8d;
+  background: #bda897;
+}
+
+/* Hide scrollbars cleanly for horizontal story/filter strips while keeping touch scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

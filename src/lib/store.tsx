@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AiDecisionStatus,
   AiFeedbackItem,
@@ -18,6 +18,12 @@ import {
 } from './demoData';
 import { aggregateCampaignMetrics, simulatePostAnalytics } from './simulationEngine';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
+import {
+  createCampaignInSupabase,
+  fetchWorkspaceFromSupabase,
+  isUuid,
+  persistCampaignToSupabase,
+} from './supabaseSync';
 
 const STORAGE_KEY = 'campaign_studio_state_v1';
 
@@ -31,6 +37,7 @@ interface PersistedState {
 
 interface AppContextValue {
   isSupabaseMode: boolean;
+  isSyncingData: boolean;
   currentUser: UserProfile;
   actualUserRole: UserProfile['role'];
   teacherPreviewAsStudent: boolean;
@@ -49,19 +56,30 @@ interface AppContextValue {
   switchDemoUser: (userId: string) => void;
   setActiveCampaignId: (campaignId: string) => void;
   updateCampaign: (updater: (prev: Campaign) => Campaign) => void;
-  createNewCampaign: (cafeName: string, title: string, websiteUrl: string) => void;
-  savePost: (post: Omit<CampaignPost, 'id' | 'createdAt' | 'updatedAt' | 'likedByUserIds' | 'comments' | 'peerFeedback' | 'isHiddenByTeacher'> & { id?: string }) => void;
-  deletePost: (postId: string) => void;
-  reorderPost: (postId: string, direction: 'up' | 'down') => void;
-  toggleLikePost: (postId: string) => void;
-  addComment: (postId: string, body: string) => void;
-  reportComment: (postId: string, commentId: string, reason: string) => void;
-  votePoll: (postId: string, optionIndex: number) => void;
-  addPeerFeedback: (postId: string, feedback: Omit<PeerFeedbackItem, 'id' | 'postId' | 'campaignId' | 'reviewerId' | 'reviewerName' | 'createdAt' | 'isHiddenByTeacher'>) => void;
-  addAiFeedback: (item: AiFeedbackItem) => void;
-  updateAiDecision: (feedbackId: string, decision: AiDecisionStatus, explanation: string) => void;
-  saveCampaignVersion: (stageLabel: CampaignVersionStage, summaryOfChanges: string) => void;
-  logReportExport: (format: 'docx' | 'pdf') => void;
+  createNewCampaign: (cafeName: string, title: string, websiteUrl: string) => Promise<void>;
+  savePost: (
+    post: Omit<
+      CampaignPost,
+      'id' | 'createdAt' | 'updatedAt' | 'likedByUserIds' | 'comments' | 'peerFeedback' | 'isHiddenByTeacher'
+    > & { id?: string },
+  ) => Promise<void>;
+  deletePost: (postId: string) => Promise<void>;
+  reorderPost: (postId: string, direction: 'up' | 'down') => Promise<void>;
+  toggleLikePost: (postId: string) => Promise<void>;
+  addComment: (postId: string, body: string) => Promise<void>;
+  reportComment: (postId: string, commentId: string, reason: string) => Promise<void>;
+  votePoll: (postId: string, optionIndex: number) => Promise<void>;
+  addPeerFeedback: (
+    postId: string,
+    feedback: Omit<
+      PeerFeedbackItem,
+      'id' | 'postId' | 'campaignId' | 'reviewerId' | 'reviewerName' | 'createdAt' | 'isHiddenByTeacher'
+    >,
+  ) => Promise<void>;
+  addAiFeedback: (item: AiFeedbackItem) => Promise<void>;
+  updateAiDecision: (feedbackId: string, decision: AiDecisionStatus, explanation: string) => Promise<void>;
+  saveCampaignVersion: (stageLabel: CampaignVersionStage, summaryOfChanges: string) => Promise<void>;
+  logReportExport: (format: 'docx' | 'pdf') => Promise<void>;
   // Teacher / class (group) management actions
   createClass: (name: string, academicYear: string, customJoinCode?: string) => Promise<Classroom | null>;
   deleteClass: (classId: string) => Promise<boolean>;
@@ -69,17 +87,94 @@ interface AppContextValue {
   moveStudentToClass: (studentId: string, fromClassId: string, toClassId: string) => Promise<void>;
   removeStudentFromClass: (classId: string, studentId: string) => Promise<void>;
   refreshClasses: () => Promise<void>;
-  toggleModeratePost: (postId: string, hide: boolean, note?: string) => void;
-  toggleModerateComment: (postId: string, commentId: string, hide: boolean) => void;
-  dismissCommentReport: (postId: string, commentId: string) => void;
-  toggleModeratePeerFeedback: (postId: string, feedbackId: string, hide: boolean) => void;
+  toggleModeratePost: (postId: string, hide: boolean, note?: string) => Promise<void>;
+  toggleModerateComment: (postId: string, commentId: string, hide: boolean) => Promise<void>;
+  dismissCommentReport: (postId: string, commentId: string) => Promise<void>;
+  toggleModeratePeerFeedback: (postId: string, feedbackId: string, hide: boolean) => Promise<void>;
   resetDemoWorkspace: () => void;
   signOutSupabase: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+function buildFallbackEmptyCampaign(user: UserProfile, classId = ''): Campaign {
+  const now = new Date().toISOString();
+  return {
+    id: 'draft-unassigned',
+    ownerId: user.id,
+    ownerName: user.fullName,
+    classId,
+    cafeProfile: {
+      id: 'cafe-unassigned',
+      ownerId: user.id,
+      cafeName: `${user.fullName.split(' ')[0]}’s Café`,
+      logoUrl: '/samples/cafe-logo.svg',
+      description: 'Join your class group (Group A or B) with your teacher’s join code, then customise your café profile.',
+      primaryColour: '#B85D3B',
+      accentColour: '#1E2D45',
+      websiteUrl: '',
+      location: '',
+      productsServices: [],
+    },
+    title: 'My Café Social Media Campaign',
+    startDate: now.slice(0, 10),
+    endDate: new Date(Date.now() + 28 * 86400000).toISOString().slice(0, 10),
+    primaryObjective: 'Encourage visits to the café website',
+    objectiveJustification: '',
+    targets: [],
+    businessRequirements: '',
+    campaignPurpose: '',
+    purposeJustification: '',
+    targetAudience: {
+      ageRange: '',
+      location: '',
+      interests: '',
+      needs: '',
+      onlineBehaviour: '',
+      justification: '',
+    },
+    platforms: [],
+    keywords: [],
+    hashtags: [],
+    keywordJustification: '',
+    responsibilitiesTimescales: '',
+    legalEthicalConsiderations: '',
+    risks: [],
+    unit15WebsiteLinks: '',
+    analyticsInterpretation: '',
+    currentVersionLabel: 'Initial plan',
+    seo: { targetKeywords: [], plannedImprovements: '', realRankingEvidence: [] },
+    reflection: {
+      feedbackReceived: '',
+      changesMade: '',
+      notChangedAndWhy: '',
+      whatWorkedAndNot: '',
+      targetsMetAnalysis: '',
+      audienceMatchAnalysis: '',
+      doDifferentlyNextTime: '',
+      responsibilityCreativitySelfMgmt: '',
+      updatedAt: now,
+    },
+    versions: [],
+    aiFeedback: [],
+    reports: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
 function loadInitialState(): PersistedState {
+  // In live Supabase mode, start cleanly without demo fixtures so real classroom data is never polluted
+  if (isSupabaseConfigured) {
+    return {
+      currentUserId: '',
+      users: {},
+      classes: [],
+      campaigns: [],
+      posts: [],
+    };
+  }
+
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -111,91 +206,102 @@ function generateJoinCode(): string {
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<PersistedState>(loadInitialState);
-  const [selectedCampaignId, setSelectedCampaignId] = useState<string>('camp-maya-harbourside');
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string>(
+    isSupabaseConfigured ? '' : 'camp-maya-harbourside',
+  );
   const [teacherPreviewAsStudent, setTeacherPreviewAsStudent] = useState<boolean>(false);
+  const [isSyncingData, setIsSyncingData] = useState<boolean>(isSupabaseConfigured);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'info' | 'error' } | null>(null);
 
-  const refreshClasses = async () => {
+  const authUserRef = useRef<UserProfile | null>(null);
+
+  const showToast = useCallback((message: string, tone: 'success' | 'info' | 'error' = 'success') => {
+    setToast({ message, tone });
+    window.setTimeout(() => {
+      setToast((prev) => (prev?.message === message ? null : prev));
+    }, 3600);
+  }, []);
+
+  // Persist to localStorage ONLY in Demo Mode
+  useEffect(() => {
+    if (isSupabaseConfigured) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [state]);
+
+  /**
+   * Loads classes, campaigns, posts, likes, comments, poll votes, peer feedback, versions,
+   * AI coach records, SEO, and reflections directly from Supabase under RLS.
+   */
+  const syncFullWorkspace = useCallback(async (userOverride?: UserProfile) => {
     if (!isSupabaseConfigured || !supabase) return;
-    const { data: classRows, error: classErr } = await supabase
-      .from('classes')
-      .select('id, name, academic_year, unit_label, join_code, teacher_id, created_at')
-      .eq('is_archived', false)
-      .order('name', { ascending: true });
+    const targetUser = userOverride || authUserRef.current;
+    if (!targetUser || !isUuid(targetUser.id)) return;
 
-    if (classErr || !classRows) return;
+    setIsSyncingData(true);
+    try {
+      const hydrated = await fetchWorkspaceFromSupabase(targetUser);
+      if (!hydrated) return;
 
-    const classIds = classRows.map((c) => c.id);
-    let memberships: { class_id: string; user_id: string }[] = [];
-    if (classIds.length > 0) {
-      const { data: memRows } = await supabase
-        .from('class_memberships')
-        .select('class_id, user_id')
-        .in('class_id', classIds);
-      memberships = memRows || [];
-    }
+      let finalCampaigns = hydrated.campaigns;
 
-    const userIds = Array.from(
-      new Set([
-        ...classRows.map((c) => c.teacher_id),
-        ...memberships.map((m) => m.user_id),
-      ]),
-    );
-
-    const profileMap: Record<string, UserProfile> = {};
-    if (userIds.length > 0) {
-      const { data: profRows } = await supabase
-        .from('profiles')
-        .select('id, full_name, role')
-        .in('id', userIds);
-
-      for (const p of profRows || []) {
-        const initials =
-          (p.full_name || 'CS')
-            .split(/\s+/)
-            .map((part: string) => part[0])
-            .join('')
-            .toUpperCase()
-            .slice(0, 2) || 'CS';
-        profileMap[p.id] = {
-          id: p.id,
-          fullName: p.full_name,
-          email: '',
-          role: p.role as UserProfile['role'],
-          avatarInitials: initials,
-          avatarColour: p.role === 'teacher' || p.role === 'admin' ? '#1E2D45' : '#B85D3B',
-        };
+      // If this user is a student enrolled in a class and does not yet have a campaign in Supabase, create their starter campaign automatically
+      if (targetUser.role === 'student') {
+        const myClass = hydrated.classes.find((c) => c.memberIds.includes(targetUser.id));
+        const hasOwnCampaign = finalCampaigns.some((c) => c.ownerId === targetUser.id);
+        if (myClass && !hasOwnCampaign) {
+          const starter = await createCampaignInSupabase({
+            ownerId: targetUser.id,
+            ownerName: targetUser.fullName,
+            classId: myClass.id,
+            cafeName: `${targetUser.fullName.split(' ')[0]}’s Independent Café`,
+            title: 'My Unit 8 Café Social Media Campaign',
+            websiteUrl: '',
+          });
+          if (starter) {
+            finalCampaigns = [starter, ...finalCampaigns];
+          }
+        }
       }
+
+      setState((prev) => ({
+        currentUserId: targetUser.id,
+        users: { ...prev.users, ...hydrated.users, [targetUser.id]: targetUser },
+        classes: hydrated.classes,
+        campaigns: finalCampaigns,
+        posts: hydrated.posts,
+      }));
+
+      setSelectedCampaignId((prevId) => {
+        if (prevId && finalCampaigns.some((c) => c.id === prevId)) return prevId;
+        const own = finalCampaigns.find((c) => c.ownerId === targetUser.id);
+        return own?.id || finalCampaigns[0]?.id || '';
+      });
+    } finally {
+      setIsSyncingData(false);
     }
+  }, []);
 
-    const mappedClasses: Classroom[] = classRows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      academicYear: row.academic_year,
-      unitLabel: row.unit_label,
-      joinCode: row.join_code,
-      teacherId: row.teacher_id,
-      teacherName: profileMap[row.teacher_id]?.fullName || 'Teacher',
-      memberIds: memberships.filter((m) => m.class_id === row.id).map((m) => m.user_id),
-      createdAt: row.created_at,
-    }));
+  const refreshClasses = useCallback(async () => {
+    await syncFullWorkspace();
+  }, [syncFullWorkspace]);
 
-    setState((prev) => ({
-      ...prev,
-      classes: mappedClasses,
-      users: { ...prev.users, ...profileMap },
-    }));
-  };
-
-  // When Supabase is connected, hydrate currentUser from the authenticated Supabase session & profiles table
+  // Hydrate authenticated Supabase user & full classroom workspace
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     let active = true;
 
-    const syncAuthUser = async () => {
+    const loadAuthAndWorkspace = async () => {
+      setIsSyncingData(true);
       const { data: userData } = await supabase!.auth.getUser();
       const authUser = userData?.user;
-      if (!authUser || !active) return;
+      if (!authUser || !active) {
+        setIsSyncingData(false);
+        return;
+      }
 
       let profileRow: { id: string; full_name: string; role: string } | null = null;
       const { data: directProfile, error: directErr } = await supabase!
@@ -207,7 +313,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!directErr && directProfile) {
         profileRow = directProfile;
       } else {
-        // Fallback to non-recursive SECURITY DEFINER RPC
         const { data: rpcRows } = await supabase!.rpc('get_my_profile');
         if (Array.isArray(rpcRows) && rpcRows.length > 0) {
           profileRow = rpcRows[0];
@@ -219,8 +324,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         username?: string;
       };
       const fullName =
-        profileRow?.full_name || meta.full_name || meta.username || authUser.email?.split('@')[0] || 'Campaign Studio User';
-      // Security: always trust the server-side profiles.role column (never client metadata)
+        profileRow?.full_name ||
+        meta.full_name ||
+        meta.username ||
+        authUser.email?.split('@')[0] ||
+        'Campaign Studio User';
       const role: UserProfile['role'] = (profileRow?.role as UserProfile['role']) || 'student';
 
       if (!profileRow && !directErr) {
@@ -231,68 +339,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
       }
 
-      const initials = fullName
-        .split(/\s+/)
-        .map((part: string) => part[0])
-        .join('')
-        .toUpperCase()
-        .slice(0, 2) || 'CS';
+      const initials =
+        fullName
+          .split(/\s+/)
+          .map((part: string) => part[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2) || 'CS';
 
       const mappedUser: UserProfile = {
         id: authUser.id,
         fullName,
-        email: '', // Privacy-first: do not expose or store personal/synthetic auth emails in UI state
+        email: '',
         role,
         avatarInitials: initials,
         avatarColour: role === 'teacher' || role === 'admin' ? '#1E2D45' : '#B85D3B',
       };
 
       if (!active) return;
-      setState((prev) => {
-        const hasOwnCampaign = prev.campaigns.some((c) => c.ownerId === mappedUser.id);
-        let nextCampaigns = prev.campaigns;
-        let nextSelectedId = selectedCampaignId;
+      authUserRef.current = mappedUser;
+      setState((prev) => ({
+        ...prev,
+        currentUserId: mappedUser.id,
+        users: { ...prev.users, [mappedUser.id]: mappedUser },
+      }));
 
-        if (role === 'student' && !hasOwnCampaign) {
-          const starterId = `camp-${mappedUser.id.slice(0, 8)}`;
-          const baseTemplate = INITIAL_DEMO_CAMPAIGNS[0];
-          const starterCampaign: Campaign = {
-            ...baseTemplate,
-            id: starterId,
-            ownerId: mappedUser.id,
-            ownerName: mappedUser.fullName,
-            cafeProfile: {
-              ...baseTemplate.cafeProfile,
-              id: `cafe-${mappedUser.id.slice(0, 8)}`,
-              ownerId: mappedUser.id,
-            },
-            versions: [],
-            aiFeedback: [],
-            reports: [],
-          };
-          nextCampaigns = [starterCampaign, ...prev.campaigns];
-          nextSelectedId = starterId;
-        } else if (role === 'student') {
-          const own = prev.campaigns.find((c) => c.ownerId === mappedUser.id);
-          if (own) nextSelectedId = own.id;
-        }
-
-        setSelectedCampaignId(nextSelectedId);
-        return {
-          ...prev,
-          currentUserId: mappedUser.id,
-          users: { ...prev.users, [mappedUser.id]: mappedUser },
-          campaigns: nextCampaigns,
-        };
-      });
-
-      await refreshClasses();
+      await syncFullWorkspace(mappedUser);
     };
 
-    syncAuthUser();
+    loadAuthAndWorkspace();
+
     const { data: authSub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
-        syncAuthUser();
+        loadAuthAndWorkspace();
+      } else {
+        authUserRef.current = null;
+        setState({ currentUserId: '', users: {}, classes: [], campaigns: [], posts: [] });
       }
     });
 
@@ -300,28 +382,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       active = false;
       authSub.subscription.unsubscribe();
     };
-  }, []);
+  }, [syncFullWorkspace]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [state]);
+  const rawCurrentUser =
+    state.users[state.currentUserId] ||
+    (isSupabaseConfigured
+      ? {
+          id: state.currentUserId || 'loading-user',
+          fullName: 'Loading...',
+          email: '',
+          role: 'student' as const,
+          avatarInitials: 'CS',
+          avatarColour: '#B85D3B',
+        }
+      : DEMO_USERS['student-maya']);
 
-  const showToast = (message: string, tone: 'success' | 'info' | 'error' = 'success') => {
-    setToast({ message, tone });
-    window.setTimeout(() => {
-      setToast((prev) => (prev?.message === message ? null : prev));
-    }, 3600);
-  };
-
-  const rawCurrentUser = state.users[state.currentUserId] || DEMO_USERS['student-maya'];
   const actualUserRole = rawCurrentUser.role;
   const isActuallyTeacher = actualUserRole === 'teacher' || actualUserRole === 'admin';
 
-  // Teachers can safely preview the exact Student interface and switch straight back to Teacher Hub
   const currentUser: UserProfile = useMemo(
     () =>
       isActuallyTeacher && teacherPreviewAsStudent
@@ -334,31 +412,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!isActuallyTeacher) return;
     setTeacherPreviewAsStudent((prev) => {
       const next = !prev;
-      showToast(
-        next ? 'Switched to Student Preview mode.' : 'Returned to Teacher Hub view.',
-        'info',
-      );
+      showToast(next ? 'Switched to Student Preview mode.' : 'Returned to Teacher Hub view.', 'info');
       return next;
     });
   };
 
   const currentClass = useMemo(() => {
-    if (currentUser.role === 'teacher' || currentUser.role === 'admin') {
+    if (isActuallyTeacher && !teacherPreviewAsStudent) {
       return state.classes.find((c) => c.teacherId === currentUser.id) || state.classes[0];
     }
     return state.classes.find((c) => c.memberIds.includes(currentUser.id)) || state.classes[0];
-  }, [state.classes, currentUser]);
+  }, [state.classes, currentUser.id, isActuallyTeacher, teacherPreviewAsStudent]);
 
-  // Determine the active campaign (student sees their own; teacher can inspect any class campaign)
   const activeCampaign = useMemo(() => {
-    if (currentUser.role === 'student') {
+    if (currentUser.role === 'student' && !isActuallyTeacher) {
       const own = state.campaigns.find((c) => c.id === selectedCampaignId && c.ownerId === currentUser.id);
       if (own) return own;
       const firstOwn = state.campaigns.find((c) => c.ownerId === currentUser.id);
       if (firstOwn) return firstOwn;
     }
-    return state.campaigns.find((c) => c.id === selectedCampaignId) || state.campaigns[0];
-  }, [state.campaigns, selectedCampaignId, currentUser]);
+    const found = state.campaigns.find((c) => c.id === selectedCampaignId) || state.campaigns[0];
+    return found || buildFallbackEmptyCampaign(currentUser, currentClass?.id || '');
+  }, [state.campaigns, selectedCampaignId, currentUser, isActuallyTeacher, currentClass?.id]);
 
   const activeCampaignPosts = useMemo(
     () =>
@@ -405,32 +480,62 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateCampaign = (updater: (prev: Campaign) => Campaign) => {
+    const updated = { ...updater(activeCampaign), updatedAt: new Date().toISOString() };
+
     setState((prev) => ({
       ...prev,
-      campaigns: prev.campaigns.map((c) =>
-        c.id === activeCampaign.id ? { ...updater(c), updatedAt: new Date().toISOString() } : c,
-      ),
+      campaigns: prev.campaigns.some((c) => c.id === activeCampaign.id)
+        ? prev.campaigns.map((c) => (c.id === activeCampaign.id ? updated : c))
+        : [updated, ...prev.campaigns],
       posts: prev.posts.map((p) => {
         if (p.campaignId !== activeCampaign.id) return p;
-        const updatedCamp = updater(activeCampaign);
         return {
           ...p,
-          cafeName: updatedCamp.cafeProfile.cafeName,
-          cafeLogoUrl: updatedCamp.cafeProfile.logoUrl,
-          cafePrimaryColour: updatedCamp.cafeProfile.primaryColour,
+          cafeName: updated.cafeProfile.cafeName,
+          cafeLogoUrl: updated.cafeProfile.logoUrl,
+          cafePrimaryColour: updated.cafeProfile.primaryColour,
         };
       }),
     }));
+
+    if (isSupabaseConfigured && isUuid(updated.id)) {
+      persistCampaignToSupabase(updated).catch((err) => {
+        console.error('Supabase campaign save failed:', err);
+      });
+    }
   };
 
-  const createNewCampaign = (cafeName: string, title: string, websiteUrl: string) => {
+  const createNewCampaign = async (cafeName: string, title: string, websiteUrl: string) => {
+    if (isSupabaseConfigured && supabase) {
+      if (!currentClass || !isUuid(currentClass.id)) {
+        showToast('Please join your class group (Group A or B) with a join code first.', 'error');
+        return;
+      }
+      const created = await createCampaignInSupabase({
+        ownerId: currentUser.id,
+        ownerName: currentUser.fullName,
+        classId: currentClass.id,
+        cafeName,
+        title,
+        websiteUrl,
+      });
+      if (!created) {
+        showToast('Could not save new campaign to database. Check that you joined a class.', 'error');
+        return;
+      }
+      setState((prev) => ({ ...prev, campaigns: [created, ...prev.campaigns] }));
+      setSelectedCampaignId(created.id);
+      showToast(`Created campaign "${title}" in database!`);
+      return;
+    }
+
     const now = new Date().toISOString();
     const id = `camp-${Date.now()}`;
     const newCampaign: Campaign = {
+      ...buildFallbackEmptyCampaign(currentUser, currentClass?.id || 'class-btec-b'),
       id,
-      ownerId: currentUser.id,
-      ownerName: currentUser.fullName,
-      classId: currentClass?.id || 'class-btec-b',
+      title: title.trim(),
+      unit15WebsiteLinks: websiteUrl.trim(),
       cafeProfile: {
         id: `cafe-${Date.now()}`,
         ownerId: currentUser.id,
@@ -443,11 +548,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         location: '',
         productsServices: [],
       },
-      title: title.trim(),
-      startDate: new Date().toISOString().slice(0, 10),
-      endDate: new Date(Date.now() + 28 * 86400000).toISOString().slice(0, 10),
-      primaryObjective: 'Encourage visits to the café website',
-      objectiveJustification: '',
       targets: [
         {
           id: `tgt-${Date.now()}`,
@@ -458,42 +558,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           rationale: 'Encourages visitors to explore my Unit 15 café website.',
         },
       ],
-      businessRequirements: '',
-      campaignPurpose: '',
-      purposeJustification: '',
-      targetAudience: {
-        ageRange: '',
-        location: '',
-        interests: '',
-        needs: '',
-        onlineBehaviour: '',
-        justification: '',
-      },
-      platforms: [],
-      keywords: [],
-      hashtags: [],
-      keywordJustification: '',
-      responsibilitiesTimescales: '',
-      legalEthicalConsiderations: '',
-      risks: [],
-      unit15WebsiteLinks: websiteUrl.trim(),
-      analyticsInterpretation: '',
-      currentVersionLabel: 'Initial plan',
-      seo: { targetKeywords: [], plannedImprovements: '', realRankingEvidence: [] },
-      reflection: {
-        feedbackReceived: '',
-        changesMade: '',
-        notChangedAndWhy: '',
-        whatWorkedAndNot: '',
-        targetsMetAnalysis: '',
-        audienceMatchAnalysis: '',
-        doDifferentlyNextTime: '',
-        responsibilityCreativitySelfMgmt: '',
-        updatedAt: now,
-      },
-      versions: [],
-      aiFeedback: [],
-      reports: [],
       createdAt: now,
       updatedAt: now,
     };
@@ -502,15 +566,85 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(`Created campaign "${title}" for ${cafeName}`);
   };
 
-  const savePost: AppContextValue['savePost'] = (postInput) => {
+  const savePost: AppContextValue['savePost'] = async (postInput) => {
     const now = new Date().toISOString();
+
+    if (isSupabaseConfigured && supabase) {
+      if (!isUuid(postInput.campaignId) || !isUuid(postInput.classId)) {
+        showToast('Join your Group A or B first so your post can be saved to the class database.', 'error');
+        return;
+      }
+
+      const payload = {
+        campaign_id: postInput.campaignId,
+        author_id: currentUser.id,
+        class_id: postInput.classId,
+        sort_order: postInput.sortOrder || activeCampaignPosts.length + 1,
+        platform: postInput.platform,
+        format: postInput.format,
+        status: postInput.status,
+        caption: postInput.caption,
+        media_url: postInput.mediaUrl || null,
+        media_alt: postInput.mediaAlt || '',
+        hashtags: postInput.hashtags,
+        keywords: postInput.keywords,
+        website_link: postInput.websiteLink || '',
+        call_to_action: postInput.callToAction || '',
+        intended_audience: postInput.intendedAudience || '',
+        planned_at: new Date(postInput.plannedAt).toISOString(),
+        business_purpose: postInput.businessPurpose,
+        poll_question: postInput.pollQuestion || null,
+        poll_options: postInput.pollOptions || [],
+        updated_at: now,
+      };
+
+      if (postInput.id && isUuid(postInput.id)) {
+        const { error } = await supabase.from('posts').update(payload).eq('id', postInput.id);
+        if (error) {
+          showToast(`Could not update post: ${error.message}`, 'error');
+          return;
+        }
+        setState((prev) => ({
+          ...prev,
+          posts: prev.posts.map((p) => (p.id === postInput.id ? { ...p, ...postInput, updatedAt: now } : p)),
+        }));
+      } else {
+        const { data: inserted, error } = await supabase
+          .from('posts')
+          .insert(payload)
+          .select('id, created_at, updated_at')
+          .single();
+        if (error || !inserted) {
+          showToast(`Could not save post: ${error?.message || 'Unknown error'}`, 'error');
+          return;
+        }
+        const created: CampaignPost = {
+          ...postInput,
+          id: inserted.id,
+          sortOrder: payload.sort_order,
+          likedByUserIds: [],
+          comments: [],
+          peerFeedback: [],
+          isHiddenByTeacher: false,
+          createdAt: inserted.created_at,
+          updatedAt: inserted.updated_at,
+        };
+        setState((prev) => ({ ...prev, posts: [...prev.posts, created] }));
+      }
+      showToast(
+        postInput.status === 'published'
+          ? 'Post published to your live Class Feed!'
+          : 'Planned post saved to database.',
+      );
+      return;
+    }
+
+    // Demo Mode fallback
     setState((prev) => {
       if (postInput.id) {
         return {
           ...prev,
-          posts: prev.posts.map((p) =>
-            p.id === postInput.id ? { ...p, ...postInput, updatedAt: now } : p,
-          ),
+          posts: prev.posts.map((p) => (p.id === postInput.id ? { ...p, ...postInput, updatedAt: now } : p)),
         };
       }
       const nextSort =
@@ -533,18 +667,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(postInput.status === 'published' ? 'Post published to the simulated class feed!' : 'Planned post saved.');
   };
 
-  const deletePost = (postId: string) => {
+  const deletePost = async (postId: string) => {
+    if (isSupabaseConfigured && supabase && isUuid(postId)) {
+      const { error } = await supabase.from('posts').delete().eq('id', postId);
+      if (error) {
+        showToast(`Could not delete post: ${error.message}`, 'error');
+        return;
+      }
+    }
     setState((prev) => ({ ...prev, posts: prev.posts.filter((p) => p.id !== postId) }));
     showToast('Post removed from content planner.', 'info');
   };
 
-  const reorderPost = (postId: string, direction: 'up' | 'down') => {
+  const reorderPost = async (postId: string, direction: 'up' | 'down') => {
     const ordered = [...activeCampaignPosts];
     const idx = ordered.findIndex((p) => p.id === postId);
     const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
     if (idx < 0 || swapIdx < 0 || swapIdx >= ordered.length) return;
     const a = ordered[idx];
     const b = ordered[swapIdx];
+
     setState((prev) => ({
       ...prev,
       posts: prev.posts.map((p) => {
@@ -553,27 +695,94 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return p;
       }),
     }));
+
+    if (isSupabaseConfigured && supabase && isUuid(a.id) && isUuid(b.id)) {
+      await Promise.all([
+        supabase.from('posts').update({ sort_order: b.sortOrder }).eq('id', a.id),
+        supabase.from('posts').update({ sort_order: a.sortOrder }).eq('id', b.id),
+      ]);
+    }
   };
 
-  const toggleLikePost = (postId: string) => {
+  const toggleLikePost = async (postId: string) => {
+    const target = state.posts.find((p) => p.id === postId);
+    if (!target) return;
+    const already = target.likedByUserIds.includes(currentUser.id);
+
+    // Optimistic update
     setState((prev) => ({
       ...prev,
-      posts: prev.posts.map((p) => {
-        if (p.id !== postId) return p;
-        const already = p.likedByUserIds.includes(currentUser.id);
-        return {
-          ...p,
-          likedByUserIds: already
-            ? p.likedByUserIds.filter((id) => id !== currentUser.id)
-            : [...p.likedByUserIds, currentUser.id],
-        };
-      }),
+      posts: prev.posts.map((p) =>
+        p.id !== postId
+          ? p
+          : {
+              ...p,
+              likedByUserIds: already
+                ? p.likedByUserIds.filter((id) => id !== currentUser.id)
+                : [...p.likedByUserIds, currentUser.id],
+            },
+      ),
     }));
+
+    if (isSupabaseConfigured && supabase && isUuid(postId)) {
+      if (already) {
+        await supabase.from('post_likes').delete().eq('post_id', postId).eq('user_id', currentUser.id);
+      } else {
+        await supabase
+          .from('post_likes')
+          .upsert({ post_id: postId, user_id: currentUser.id }, { onConflict: 'post_id,user_id' });
+      }
+    }
   };
 
-  const addComment = (postId: string, body: string) => {
+  const addComment = async (postId: string, body: string) => {
     const trimmed = body.trim();
     if (!trimmed) return;
+
+    if (isSupabaseConfigured && supabase && isUuid(postId)) {
+      const { data, error } = await supabase
+        .from('post_comments')
+        .insert({
+          post_id: postId,
+          author_id: currentUser.id,
+          body: trimmed,
+        })
+        .select('id, created_at')
+        .single();
+
+      if (error || !data) {
+        showToast(`Could not post comment: ${error?.message || 'Error'}`, 'error');
+        return;
+      }
+
+      setState((prev) => ({
+        ...prev,
+        posts: prev.posts.map((p) =>
+          p.id === postId
+            ? {
+                ...p,
+                comments: [
+                  ...p.comments,
+                  {
+                    id: data.id,
+                    postId,
+                    authorId: currentUser.id,
+                    authorName: currentUser.fullName,
+                    authorRole: currentUser.role,
+                    body: trimmed,
+                    createdAt: data.created_at,
+                    isReported: false,
+                    isHiddenByTeacher: false,
+                  },
+                ],
+              }
+            : p,
+        ),
+      }));
+      showToast('Comment added to class feed.');
+      return;
+    }
+
     setState((prev) => ({
       ...prev,
       posts: prev.posts.map((p) =>
@@ -601,7 +810,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Comment added to simulated post.');
   };
 
-  const reportComment = (postId: string, commentId: string, reason: string) => {
+  const reportComment = async (postId: string, commentId: string, reason: string) => {
+    const cleanReason = reason.trim() || 'Reported for teacher review';
+    if (isSupabaseConfigured && supabase && isUuid(commentId)) {
+      const { error } = await supabase
+        .from('post_comments')
+        .update({ is_reported: true, report_reason: cleanReason })
+        .eq('id', commentId);
+      if (error) {
+        showToast(`Could not report comment: ${error.message}`, 'error');
+        return;
+      }
+    }
+
     setState((prev) => ({
       ...prev,
       posts: prev.posts.map((p) =>
@@ -609,7 +830,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? {
               ...p,
               comments: p.comments.map((c) =>
-                c.id === commentId ? { ...c, isReported: true, reportReason: reason || 'Reported for teacher review' } : c,
+                c.id === commentId ? { ...c, isReported: true, reportReason: cleanReason } : c,
               ),
             }
           : p,
@@ -618,7 +839,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Comment flagged for your teacher to review.', 'info');
   };
 
-  const votePoll = (postId: string, optionIndex: number) => {
+  const votePoll = async (postId: string, optionIndex: number) => {
     setState((prev) => ({
       ...prev,
       posts: prev.posts.map((p) =>
@@ -630,12 +851,62 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : p,
       ),
     }));
+
+    if (isSupabaseConfigured && supabase && isUuid(postId)) {
+      await supabase
+        .from('poll_votes')
+        .upsert(
+          { post_id: postId, user_id: currentUser.id, option_index: optionIndex },
+          { onConflict: 'post_id,user_id' },
+        );
+    }
     showToast('Vote recorded on simulated poll.');
   };
 
-  const addPeerFeedback: AppContextValue['addPeerFeedback'] = (postId, feedback) => {
+  const addPeerFeedback: AppContextValue['addPeerFeedback'] = async (postId, feedback) => {
     const targetPost = state.posts.find((p) => p.id === postId);
     if (!targetPost) return;
+
+    if (isSupabaseConfigured && supabase && isUuid(postId) && isUuid(targetPost.campaignId)) {
+      const { data, error } = await supabase
+        .from('peer_feedback')
+        .insert({
+          post_id: postId,
+          campaign_id: targetPost.campaignId,
+          reviewer_id: currentUser.id,
+          suits_audience: feedback.suitsAudience,
+          suits_objective: feedback.suitsObjective,
+          strength_note: feedback.strengthNote,
+          suggestion_note: feedback.suggestionNote,
+        })
+        .select('id, created_at')
+        .single();
+
+      if (error || !data) {
+        showToast(`Could not save peer feedback: ${error?.message || 'Error'}`, 'error');
+        return;
+      }
+
+      const item: PeerFeedbackItem = {
+        ...feedback,
+        id: data.id,
+        postId,
+        campaignId: targetPost.campaignId,
+        reviewerId: currentUser.id,
+        reviewerName: currentUser.fullName,
+        createdAt: data.created_at,
+        isHiddenByTeacher: false,
+      };
+      setState((prev) => ({
+        ...prev,
+        posts: prev.posts.map((p) =>
+          p.id === postId ? { ...p, peerFeedback: [item, ...p.peerFeedback] } : p,
+        ),
+      }));
+      showToast('Structured peer feedback saved to database!');
+      return;
+    }
+
     const item: PeerFeedbackItem = {
       ...feedback,
       id: `pf-${Date.now()}`,
@@ -655,80 +926,195 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Structured peer feedback submitted!');
   };
 
-  const addAiFeedback = (item: AiFeedbackItem) => {
-    updateCampaign((prev) => ({
+  const addAiFeedback = async (item: AiFeedbackItem) => {
+    let savedItem = item;
+    if (isSupabaseConfigured && supabase && isUuid(activeCampaign.id)) {
+      const { data } = await supabase
+        .from('ai_feedback')
+        .insert({
+          campaign_id: activeCampaign.id,
+          post_id: item.postId && isUuid(item.postId) ? item.postId : null,
+          source_mode: item.sourceMode,
+          criterion_tag: item.criterionTag,
+          focus_area: item.focusArea,
+          strengths: item.strengths,
+          gaps_or_issues: item.gapsOrIssues,
+          alignment_explanation: item.alignmentExplanation,
+          improvements: item.improvements,
+          reflective_question: item.reflectiveQuestion,
+          legal_ethical_note: item.legalEthicalNote,
+          student_decision: item.studentDecision,
+          student_explanation: item.studentExplanation,
+        })
+        .select('id, created_at, updated_at')
+        .single();
+      if (data) {
+        savedItem = { ...item, id: data.id, createdAt: data.created_at, updatedAt: data.updated_at };
+      }
+    }
+
+    setState((prev) => ({
       ...prev,
-      aiFeedback: [item, ...prev.aiFeedback],
+      campaigns: prev.campaigns.map((c) =>
+        c.id === activeCampaign.id ? { ...c, aiFeedback: [savedItem, ...c.aiFeedback] } : c,
+      ),
     }));
   };
 
-  const updateAiDecision = (feedbackId: string, decision: AiDecisionStatus, explanation: string) => {
-    updateCampaign((prev) => ({
+  const updateAiDecision = async (
+    feedbackId: string,
+    decision: AiDecisionStatus,
+    explanation: string,
+  ) => {
+    const now = new Date().toISOString();
+    if (isSupabaseConfigured && supabase && isUuid(feedbackId)) {
+      await supabase
+        .from('ai_feedback')
+        .update({
+          student_decision: decision,
+          student_explanation: explanation,
+          updated_at: now,
+        })
+        .eq('id', feedbackId);
+    }
+
+    setState((prev) => ({
       ...prev,
-      aiFeedback: prev.aiFeedback.map((f) =>
-        f.id === feedbackId
-          ? { ...f, studentDecision: decision, studentExplanation: explanation, updatedAt: new Date().toISOString() }
-          : f,
+      campaigns: prev.campaigns.map((c) =>
+        c.id === activeCampaign.id
+          ? {
+              ...c,
+              aiFeedback: c.aiFeedback.map((f) =>
+                f.id === feedbackId
+                  ? { ...f, studentDecision: decision, studentExplanation: explanation, updatedAt: now }
+                  : f,
+              ),
+            }
+          : c,
       ),
     }));
     showToast('Decision saved to your Unit 8 evidence log.');
   };
 
-  const saveCampaignVersion = (stageLabel: CampaignVersionStage, summaryOfChanges: string) => {
+  const saveCampaignVersion = async (stageLabel: CampaignVersionStage, summaryOfChanges: string) => {
     const campAnalytics = activeCampaignPosts
       .filter((p) => p.status === 'published')
       .map((p) => analyticsByPost[p.id])
       .filter(Boolean);
     const totals = aggregateCampaignMetrics(campAnalytics);
     const nextNum = activeCampaign.versions.length + 1;
-    updateCampaign((prev) => ({
+    const summary = summaryOfChanges.trim() || `Saved snapshot at stage: ${stageLabel}`;
+    const snapshotSummary = {
+      title: activeCampaign.title,
+      primaryObjective: activeCampaign.primaryObjective,
+      platforms: activeCampaign.platforms.map((p) => p.platform),
+      postCount: activeCampaignPosts.length,
+      publishedCount: activeCampaignPosts.filter((p) => p.status === 'published').length,
+      keywordCount: activeCampaign.keywords.length,
+    };
+    const simulatedTotals = {
+      estimatedReach: totals.estimatedReach,
+      estimatedViews: totals.estimatedViews,
+      totalInteractions: totals.totalInteractions,
+      websiteClicks: totals.websiteClicks,
+      avgEngagementRate: totals.avgEngagementRate,
+    };
+
+    let versionId = `ver-${Date.now()}`;
+    let createdAt = new Date().toISOString();
+
+    if (isSupabaseConfigured && supabase && isUuid(activeCampaign.id)) {
+      const { data } = await supabase
+        .from('campaign_versions')
+        .insert({
+          campaign_id: activeCampaign.id,
+          version_number: nextNum,
+          stage_label: stageLabel,
+          summary_of_changes: summary,
+          snapshot: snapshotSummary,
+          simulated_totals: simulatedTotals,
+        })
+        .select('id, created_at')
+        .single();
+      if (data) {
+        versionId = data.id;
+        createdAt = data.created_at;
+      }
+      await supabase
+        .from('campaigns')
+        .update({ current_version_label: stageLabel, updated_at: createdAt })
+        .eq('id', activeCampaign.id);
+    }
+
+    setState((prev) => ({
       ...prev,
-      currentVersionLabel: stageLabel,
-      versions: [
-        ...prev.versions,
-        {
-          id: `ver-${Date.now()}`,
-          campaignId: prev.id,
-          versionNumber: nextNum,
-          stageLabel,
-          summaryOfChanges: summaryOfChanges.trim() || `Saved snapshot at stage: ${stageLabel}`,
-          createdAt: new Date().toISOString(),
-          snapshotSummary: {
-            title: prev.title,
-            primaryObjective: prev.primaryObjective,
-            platforms: prev.platforms.map((p) => p.platform),
-            postCount: activeCampaignPosts.length,
-            publishedCount: activeCampaignPosts.filter((p) => p.status === 'published').length,
-            keywordCount: prev.keywords.length,
-          },
-          simulatedTotals: {
-            estimatedReach: totals.estimatedReach,
-            estimatedViews: totals.estimatedViews,
-            totalInteractions: totals.totalInteractions,
-            websiteClicks: totals.websiteClicks,
-            avgEngagementRate: totals.avgEngagementRate,
-          },
-        },
-      ],
+      campaigns: prev.campaigns.map((c) =>
+        c.id === activeCampaign.id
+          ? {
+              ...c,
+              currentVersionLabel: stageLabel,
+              versions: [
+                ...c.versions,
+                {
+                  id: versionId,
+                  campaignId: c.id,
+                  versionNumber: nextNum,
+                  stageLabel,
+                  summaryOfChanges: summary,
+                  createdAt,
+                  snapshotSummary,
+                  simulatedTotals,
+                },
+              ],
+            }
+          : c,
+      ),
     }));
     showToast(`Saved Version ${nextNum} (${stageLabel}).`);
   };
 
-  const logReportExport = (format: 'docx' | 'pdf') => {
-    updateCampaign((prev) => ({
-      ...prev,
-      reports: [
-        {
-          id: `rep-${Date.now()}`,
-          campaignId: prev.id,
-          studentId: currentUser.id,
-          studentName: currentUser.fullName,
+  const logReportExport = async (format: 'docx' | 'pdf') => {
+    let reportId = `rep-${Date.now()}`;
+    let generatedAt = new Date().toISOString();
+
+    if (isSupabaseConfigured && supabase && isUuid(activeCampaign.id)) {
+      const { data } = await supabase
+        .from('report_records')
+        .insert({
+          campaign_id: activeCampaign.id,
+          student_id: currentUser.id,
           format,
-          versionLabel: prev.currentVersionLabel,
-          generatedAt: new Date().toISOString(),
-        },
-        ...prev.reports,
-      ],
+          version_label: activeCampaign.currentVersionLabel,
+        })
+        .select('id, generated_at')
+        .single();
+      if (data) {
+        reportId = data.id;
+        generatedAt = data.generated_at;
+      }
+    }
+
+    setState((prev) => ({
+      ...prev,
+      campaigns: prev.campaigns.map((c) =>
+        c.id === activeCampaign.id
+          ? {
+              ...c,
+              reports: [
+                {
+                  id: reportId,
+                  campaignId: c.id,
+                  studentId: currentUser.id,
+                  studentName: currentUser.fullName,
+                  format,
+                  versionLabel: c.currentVersionLabel,
+                  generatedAt,
+                },
+                ...c.reports,
+              ],
+            }
+          : c,
+      ),
     }));
   };
 
@@ -739,7 +1125,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ): Promise<Classroom | null> => {
     const cleanName = name.trim();
     const cleanYear = academicYear.trim() || '2026/27';
-    const joinCode = (customJoinCode?.trim().toUpperCase().replace(/\s+/g, '-') || generateJoinCode());
+    const joinCode = customJoinCode?.trim().toUpperCase().replace(/\s+/g, '-') || generateJoinCode();
 
     if (isSupabaseConfigured && supabase) {
       const { data, error } = await supabase
@@ -831,7 +1217,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       const res = data as { ok: boolean; message: string };
       if (res?.ok) {
-        await refreshClasses();
+        await syncFullWorkspace();
         showToast(res.message);
       }
       return res || { ok: false, message: 'Could not join group.' };
@@ -869,7 +1255,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .delete()
         .eq('class_id', fromClassId)
         .eq('user_id', studentId);
-      await refreshClasses();
+      await syncFullWorkspace();
       showToast('Student moved to new group in database.');
       return;
     }
@@ -906,7 +1292,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast(`Could not remove student: ${error.message}`, 'error');
         return;
       }
-      await refreshClasses();
+      await syncFullWorkspace();
       showToast('Student removed from group.', 'info');
       return;
     }
@@ -920,7 +1306,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Student removed from group.', 'info');
   };
 
-  const toggleModeratePost = (postId: string, hide: boolean, note?: string) => {
+  const toggleModeratePost = async (postId: string, hide: boolean, note?: string) => {
+    if (isSupabaseConfigured && supabase && isUuid(postId)) {
+      const { error } = await supabase
+        .from('posts')
+        .update({ is_hidden_by_teacher: hide, moderation_note: note || null })
+        .eq('id', postId);
+      if (error) {
+        showToast(`Could not update moderation: ${error.message}`, 'error');
+        return;
+      }
+    }
+
     setState((prev) => ({
       ...prev,
       posts: prev.posts.map((p) =>
@@ -930,7 +1327,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(hide ? 'Post hidden from class feed.' : 'Post restored to class feed.', 'info');
   };
 
-  const toggleModerateComment = (postId: string, commentId: string, hide: boolean) => {
+  const toggleModerateComment = async (postId: string, commentId: string, hide: boolean) => {
+    if (isSupabaseConfigured && supabase && isUuid(commentId)) {
+      const { error } = await supabase
+        .from('post_comments')
+        .update({ is_hidden_by_teacher: hide, is_reported: hide ? false : undefined })
+        .eq('id', commentId);
+      if (error) {
+        showToast(`Could not moderate comment: ${error.message}`, 'error');
+        return;
+      }
+    }
+
     setState((prev) => ({
       ...prev,
       posts: prev.posts.map((p) =>
@@ -947,7 +1355,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(hide ? 'Comment hidden by teacher.' : 'Comment restored.', 'info');
   };
 
-  const dismissCommentReport = (postId: string, commentId: string) => {
+  const dismissCommentReport = async (postId: string, commentId: string) => {
+    if (isSupabaseConfigured && supabase && isUuid(commentId)) {
+      await supabase
+        .from('post_comments')
+        .update({ is_reported: false, report_reason: null })
+        .eq('id', commentId);
+    }
+
     setState((prev) => ({
       ...prev,
       posts: prev.posts.map((p) =>
@@ -964,7 +1379,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Report dismissed and comment kept visible.', 'info');
   };
 
-  const toggleModeratePeerFeedback = (postId: string, feedbackId: string, hide: boolean) => {
+  const toggleModeratePeerFeedback = async (postId: string, feedbackId: string, hide: boolean) => {
+    if (isSupabaseConfigured && supabase && isUuid(feedbackId)) {
+      await supabase
+        .from('peer_feedback')
+        .update({ is_hidden_by_teacher: hide })
+        .eq('id', feedbackId);
+    }
+
     setState((prev) => ({
       ...prev,
       posts: prev.posts.map((p) =>
@@ -1004,6 +1426,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         isSupabaseMode: isSupabaseConfigured,
+        isSyncingData,
         currentUser,
         actualUserRole,
         teacherPreviewAsStudent,

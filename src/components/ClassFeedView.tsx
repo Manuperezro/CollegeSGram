@@ -56,12 +56,14 @@ const PLATFORM_FILTER_LABELS: Record<SimulatedPlatform, string> = {
 export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => {
   const {
     isSupabaseMode,
+    isSyncingData,
     currentClass,
     campaigns,
     activeCampaign,
     activeCampaignPosts,
     classFeedPosts,
     analyticsByPost,
+    refreshClasses,
   } = useApp();
 
   const [viewMode, setViewMode] = useState<'class_feed' | 'cafe_profile'>('class_feed');
@@ -193,12 +195,16 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
     setSortBy('latest');
   };
 
-  const handleRefreshFeed = () => {
+  const handleRefreshFeed = async () => {
     setFeedError(null);
     setIsRefreshing(true);
-    window.setTimeout(() => {
+    try {
+      await refreshClasses();
+    } catch {
+      setFeedError('Could not refresh class feed right now. Please try again.');
+    } finally {
       setIsRefreshing(false);
-    }, 350);
+    }
   };
 
   const currentTip = WEEKLY_TIPS[tipIndex % WEEKLY_TIPS.length];
@@ -490,7 +496,7 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
           )}
 
           {/* Loading Skeleton State */}
-          {isRefreshing ? (
+          {isRefreshing || isSyncingData ? (
             <div className="space-y-5" aria-busy="true" aria-label="Refreshing class feed">
               {[1, 2].map((n) => (
                 <div

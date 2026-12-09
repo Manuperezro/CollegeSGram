@@ -162,7 +162,7 @@ export const AiCoachView: React.FC = () => {
             type="button"
             disabled={loading}
             onClick={handleRequestFeedback}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#B85D3B] px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#9E4C2D] disabled:opacity-60"
+            className="btn-brand-gradient inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold disabled:opacity-60"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             {loading ? 'Reviewing Campaign...' : 'Get Formative Feedback'}

@@ -291,8 +291,8 @@ export const TutorialGuideView: React.FC<TutorialGuideViewProps> = ({ onSelectTa
             onClick={() => setGuideMode('student')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition ${
               guideMode === 'student'
-                ? 'bg-[#B85D3B] text-white'
-                : 'text-[#5F5048] hover:text-[#2C1E18]'
+                ? 'btn-brand-gradient'
+                : 'text-[#665D58] hover:text-[#262626]'
             }`}
           >
             <Users className="h-4 w-4" />

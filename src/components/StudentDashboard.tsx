@@ -80,21 +80,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
   return (
     <div className="space-y-6">
       {/* Polished Café Hero Card */}
-      <section className="overflow-hidden rounded-3xl border border-[#E7DDD3] bg-white shadow-xs">
-        <div
-          className="h-2.5 w-full"
-          style={{
-            background: `linear-gradient(90deg, ${activeCampaign.cafeProfile.primaryColour}, #E09B78)`,
-          }}
-        />
+      <section className="overflow-hidden rounded-3xl border border-[#EFE2D9] bg-white shadow-xs">
+        <div className="bg-brand-gradient h-1.5 w-full" />
         <div className="flex flex-col gap-5 p-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4">
-            <div
-              className="shrink-0 rounded-full p-[2.5px]"
-              style={{
-                background: `linear-gradient(135deg, ${activeCampaign.cafeProfile.primaryColour}, #E09B78)`,
-              }}
-            >
+            <div className="ring-brand-gradient shrink-0 rounded-full">
               <img
                 src={resolveAssetUrl(activeCampaign.cafeProfile.logoUrl)}
                 alt={`${activeCampaign.cafeProfile.cafeName} logo`}
@@ -103,18 +93,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-[#F5EFE7] px-2.5 py-0.5 text-xs font-semibold text-[#62524A]">
+                <span className="rounded-full bg-[#FFF2EA] px-2.5 py-0.5 text-xs font-semibold text-[#665D58]">
                   {currentClass?.name || 'BTEC Level 3'}
                 </span>
-                <span className="rounded-full bg-[#B85D3B]/10 px-2.5 py-0.5 text-xs font-semibold text-[#8F4326]">
+                <span className="rounded-full bg-[#FDEBF3] px-2.5 py-0.5 text-xs font-semibold text-[#C13584]">
                   {activeCampaign.currentVersionLabel}
                 </span>
               </div>
-              <h1 className="font-display mt-1.5 text-2xl font-bold text-[#241914] sm:text-3xl">
+              <h1 className="font-display mt-1.5 text-2xl font-bold text-[#262626] sm:text-3xl">
                 Welcome back, {currentUser.fullName.split(' ')[0]}
               </h1>
-              <p className="mt-1 text-sm text-[#62524A]">
-                <strong className="text-[#241914]">{activeCampaign.cafeProfile.cafeName}</strong> ·{' '}
+              <p className="mt-1 text-sm text-[#665D58]">
+                <strong className="text-[#262626]">{activeCampaign.cafeProfile.cafeName}</strong> ·{' '}
                 {activeCampaign.title}
               </p>
               {activeCampaign.cafeProfile.websiteUrl && (
@@ -122,7 +112,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
                   href={activeCampaign.cafeProfile.websiteUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[#B85D3B] hover:underline"
+                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[#C13584] hover:underline"
                 >
                   Unit 15 Website: {activeCampaign.cafeProfile.websiteUrl}
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -135,15 +125,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
             <button
               type="button"
               onClick={() => onSelectTab('feed')}
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-[#E7DDD3] bg-[#F9F6F1] px-4 py-2.5 text-sm font-semibold text-[#241914] hover:border-[#B85D3B]"
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-[#EFE2D9] bg-[#FFF9F5] px-4 py-2.5 text-sm font-semibold text-[#262626] hover:border-[#C13584]"
             >
-              <Compass className="h-4 w-4 text-[#B85D3B]" aria-hidden="true" />
+              <Compass className="h-4 w-4 text-[#E1306C]" aria-hidden="true" />
               Class Feed
             </button>
             <button
               type="button"
               onClick={() => onSelectTab('guide')}
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-[#E7DDD3] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#4A3B34] hover:border-[#B85D3B]"
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-[#EFE2D9] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#262626] hover:border-[#C13584]"
             >
               <BookOpen className="h-4 w-4" aria-hidden="true" />
               How to Use
@@ -152,7 +142,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
               <button
                 type="button"
                 onClick={() => setShowNewModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-2xl border border-[#E7DDD3] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#4A3B34] hover:border-[#B85D3B]"
+                className="inline-flex items-center gap-1.5 rounded-2xl border border-[#EFE2D9] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#262626] hover:border-[#C13584]"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 New Campaign
@@ -161,7 +151,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
             <button
               type="button"
               onClick={() => onSelectTab('planner')}
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-[#B85D3B] px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#98492B]"
+              className="btn-brand-gradient inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-sm font-semibold"
             >
               <CalendarDays className="h-4 w-4" aria-hidden="true" />
               Create Post
@@ -197,15 +187,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
             <p className="mt-1 text-xs text-[#62524A]">Across {activeCampaign.platforms.length} chosen platform(s)</p>
           </div>
 
-          <div className="rounded-3xl border border-[#E7DDD3] bg-white p-5 shadow-xs">
+          <div className="rounded-3xl border border-[#EFE2D9] bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#62524A]">Sim Website Clicks</p>
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#B85D3B]/10 text-[#B85D3B]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#665D58]">Sim Website Clicks</p>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FDEBF3] text-[#E1306C]">
                 <MousePointerClick className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="mt-3 text-2xl font-bold text-[#B85D3B]">{totals.websiteClicks}</p>
-            <p className="mt-1 text-xs text-[#62524A]">Links to your Unit 15 website</p>
+            <p className="mt-3 text-2xl font-bold text-[#C13584]">{totals.websiteClicks}</p>
+            <p className="mt-1 text-xs text-[#665D58]">Links to your Unit 15 website</p>
           </div>
 
           <div className="rounded-3xl border border-[#E7DDD3] bg-white p-5 shadow-xs">
@@ -261,9 +251,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
               </span>
               <span className="text-lg font-bold text-[#241914]">{overallPercent}%</span>
             </div>
-            <div className="h-3 w-28 overflow-hidden rounded-full bg-[#E7DDD3]">
+            <div className="h-3 w-28 overflow-hidden rounded-full bg-[#EFE2D9]">
               <div
-                className="h-full rounded-full bg-[#B85D3B] transition-all"
+                className="bg-brand-gradient h-full rounded-full transition-all"
                 style={{ width: `${overallPercent}%` }}
               />
             </div>
@@ -308,8 +298,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
                         stage.status === 'ready'
                           ? 'bg-[#38664E] text-white'
                           : stage.status === 'in_progress'
-                            ? 'bg-[#B85D3B] text-white'
-                            : 'bg-[#EFE7DF] text-[#4A3B34]'
+                            ? 'bg-brand-gradient text-white'
+                            : 'bg-[#FFF2EA] text-[#262626]'
                       }`}
                     >
                       {stage.stageNumber}
@@ -335,10 +325,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
                     ) : (
                       <Circle className="h-4 w-4 text-[#B8A89B]" aria-hidden="true" />
                     )}
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#E7DDD3]">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#EFE2D9]">
                       <div
                         className={`h-full rounded-full transition-all ${
-                          stage.status === 'ready' ? 'bg-[#38664E]' : 'bg-[#B85D3B]'
+                          stage.status === 'ready' ? 'bg-[#38664E]' : 'bg-brand-gradient'
                         }`}
                         style={{ width: `${stage.percent}%` }}
                       />
@@ -368,7 +358,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
           <button
             type="button"
             onClick={() => onSelectTab('feed')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5EFE7] px-3.5 py-2 text-xs font-bold text-[#8F4326] hover:bg-[#B85D3B] hover:text-white"
+            className="btn-brand-gradient inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
           >
             Open Class Feed
             <ArrowRight className="h-3.5 w-3.5" />
@@ -593,7 +583,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#B85D3B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#98492B]"
+                  className="btn-brand-gradient rounded-xl px-4 py-2 text-sm font-semibold"
                 >
                   Create Campaign
                 </button>

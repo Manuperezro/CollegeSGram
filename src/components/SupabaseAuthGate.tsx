@@ -74,9 +74,9 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
 
   if (checking) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2]">
-        <div className="flex items-center gap-2 text-sm font-semibold text-[#5F5048]">
-          <Loader2 className="h-5 w-5 animate-spin text-[#B85D3B]" />
+      <div className="flex min-h-screen items-center justify-center bg-[#FFF9F5]">
+        <div className="flex items-center gap-2 text-sm font-semibold text-[#665D58]">
+          <Loader2 className="h-5 w-5 animate-spin text-[#C13584]" />
           Checking Campaign Studio session...
         </div>
       </div>
@@ -187,15 +187,17 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] p-4">
-      <div className="w-full max-w-md rounded-2xl border border-[#E6DCD2] bg-white p-7 shadow-lg">
+    <div className="flex min-h-screen items-center justify-center bg-[#FFF9F5] p-4">
+      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-[#EFE2D9] bg-white shadow-lg">
+        <div className="bg-brand-gradient h-1.5 w-full" />
+        <div className="p-7">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#B85D3B] text-white">
+          <div className="bg-brand-gradient flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow-sm">
             <Coffee className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="font-display text-2xl font-bold text-[#2C1E18]">Campaign Studio</h1>
-            <p className="text-xs font-medium text-[#5F5048]">UK Level 3 BTEC Unit 8 Simulator</p>
+            <h1 className="font-display text-2xl font-bold text-[#262626]">Campaign Studio</h1>
+            <p className="text-xs font-medium text-[#665D58]">UK Level 3 BTEC Unit 8 Simulator</p>
           </div>
         </div>
 
@@ -207,7 +209,7 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
           </p>
         </div>
 
-        <div className="mt-5 flex rounded-xl border border-[#E6DCD2] bg-[#FAF7F2] p-1 text-xs font-semibold">
+        <div className="mt-5 flex rounded-xl border border-[#EFE2D9] bg-[#FFF9F5] p-1 text-xs font-semibold">
           <button
             type="button"
             onClick={() => {
@@ -215,7 +217,7 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
               setIsStaffSignup(false);
               setMessage(null);
             }}
-            className={`flex-1 rounded-lg py-2 ${mode === 'signin' ? 'bg-[#1E2D45] text-white' : 'text-[#5F5048]'}`}
+            className={`flex-1 rounded-lg py-2 ${mode === 'signin' ? 'bg-[#262626] text-white' : 'text-[#665D58]'}`}
           >
             Sign In
           </button>
@@ -225,7 +227,7 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
               setMode('signup');
               setMessage(null);
             }}
-            className={`flex-1 rounded-lg py-2 ${mode === 'signup' ? 'bg-[#1E2D45] text-white' : 'text-[#5F5048]'}`}
+            className={`flex-1 rounded-lg py-2 ${mode === 'signup' ? 'bg-[#262626] text-white' : 'text-[#665D58]'}`}
           >
             Create Student Account
           </button>
@@ -357,7 +359,7 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#B85D3B] py-2.5 text-sm font-semibold text-white hover:bg-[#9E4C2D] disabled:opacity-60"
+            className="btn-brand-gradient flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold disabled:opacity-60"
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
             {mode === 'signin'
@@ -376,7 +378,7 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
                   setIsStaffSignup(true);
                   setMessage(null);
                 }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#5F5048] hover:text-[#1E2D45] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#665D58] hover:text-[#C13584] hover:underline"
               >
                 <KeyRound className="h-3.5 w-3.5" />
                 Registering as a Teacher? Enter Staff Code
@@ -384,6 +386,7 @@ export const SupabaseAuthGate: React.FC<SupabaseAuthGateProps> = ({ children }) 
             </div>
           )}
         </form>
+        </div>
       </div>
     </div>
   );

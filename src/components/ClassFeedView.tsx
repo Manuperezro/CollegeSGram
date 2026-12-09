@@ -214,14 +214,14 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
       {/* Top Feed Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#B85D3B]/25 bg-[#B85D3B]/10 px-3 py-1 text-xs font-semibold text-[#8F4326]">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E1306C]/25 bg-[#FDEBF3]/80 px-3 py-1 text-xs font-semibold text-[#9E245B]">
             <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
             Private to {currentClass?.name || 'Your Class'} · Simulated Classroom Feed
           </div>
-          <h1 className="font-display mt-2 text-2xl font-bold text-[#241914] sm:text-3xl">
+          <h1 className="font-display mt-2 text-2xl font-bold text-[#262626] sm:text-3xl">
             Class Feed
           </h1>
-          <p className="mt-1 text-sm text-[#62524A]">
+          <p className="mt-1 text-sm text-[#665D58]">
             Explore classmates’ café campaigns, test audience engagement and leave constructive peer feedback.
           </p>
         </div>
@@ -245,8 +245,8 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
               onClick={() => setViewMode('cafe_profile')}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold ${
                 viewMode === 'cafe_profile'
-                  ? 'bg-[#B85D3B] text-white'
-                  : 'text-[#62524A] hover:text-[#241914]'
+                  ? 'btn-brand-gradient'
+                  : 'text-[#665D58] hover:text-[#262626]'
               }`}
             >
               <Store className="h-3.5 w-3.5" /> My Café
@@ -282,13 +282,13 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
                   <span
                     className={`flex h-14 w-14 items-center justify-center rounded-full border-2 text-xs font-bold transition ${
                       selectedCafeId === 'all'
-                        ? 'border-[#B85D3B] bg-[#B85D3B] text-white shadow-xs'
-                        : 'border-[#E7DDD3] bg-[#F5EFE7] text-[#4A3B34] hover:border-[#B85D3B]'
+                        ? 'btn-brand-gradient border-transparent'
+                        : 'border-[#EFE2D9] bg-[#FFF9F5] text-[#262626] hover:border-[#C13584]'
                     }`}
                   >
                     All ({classFeedPosts.length})
                   </span>
-                  <span className="max-w-[72px] truncate text-[11px] font-semibold text-[#241914]">
+                  <span className="max-w-[72px] truncate text-[11px] font-semibold text-[#262626]">
                     All Class
                   </span>
                 </button>
@@ -305,14 +305,9 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
                       className="flex shrink-0 flex-col items-center gap-1.5 text-center"
                     >
                       <span
-                        className={`rounded-full p-[2.5px] transition ${
-                          active ? 'scale-105 shadow-sm' : 'opacity-90 hover:opacity-100'
+                        className={`ring-brand-gradient rounded-full transition ${
+                          active ? 'scale-105 shadow-md' : 'opacity-90 hover:opacity-100'
                         }`}
-                        style={{
-                          background: active
-                            ? `linear-gradient(135deg, ${cafe.primaryColour}, #B85D3B)`
-                            : 'linear-gradient(135deg, #E7DDD3, #D5C4B4)',
-                        }}
                       >
                         <img
                           src={resolveAssetUrl(cafe.logoUrl)}
@@ -322,7 +317,7 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
                       </span>
                       <span
                         className={`max-w-[78px] truncate text-[11px] ${
-                          active ? 'font-bold text-[#B85D3B]' : 'font-medium text-[#4A3B34]'
+                          active ? 'font-bold text-[#C13584]' : 'font-medium text-[#262626]'
                         }`}
                       >
                         {cafe.cafeName.split(' ')[0]}
@@ -412,8 +407,8 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
                   onClick={() => setSortBy('most_liked')}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
                     sortBy === 'most_liked'
-                      ? 'bg-white text-[#B85D3B] shadow-xs'
-                      : 'text-[#62524A] hover:text-[#241914]'
+                      ? 'bg-white text-[#E1306C] shadow-xs'
+                      : 'text-[#665D58] hover:text-[#262626]'
                   }`}
                 >
                   <Flame className="h-3.5 w-3.5" /> Most liked (sim)
@@ -544,7 +539,7 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
                 <button
                   type="button"
                   onClick={() => onSelectTab('planner')}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#B85D3B] px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#98492B]"
+                  className="btn-brand-gradient inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
                 >
                   Create Your First Post
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -572,37 +567,39 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
         <aside className="space-y-5 xl:col-span-4">
           <div className="space-y-5 xl:sticky xl:top-20">
             {/* 1. Student's Active Campaign Context Card */}
-            <section className="rounded-3xl border border-[#E7DDD3] bg-white p-5 shadow-xs">
+            <section className="rounded-3xl border border-[#EFE2D9] bg-white p-5 shadow-xs">
               <div className="flex items-center gap-3">
-                <img
-                  src={resolveAssetUrl(activeCampaign.cafeProfile.logoUrl)}
-                  alt={`${activeCampaign.cafeProfile.cafeName} logo`}
-                  className="h-12 w-12 shrink-0 rounded-2xl border border-[#E7DDD3] object-cover"
-                />
+                <div className="ring-brand-gradient shrink-0 rounded-full">
+                  <img
+                    src={resolveAssetUrl(activeCampaign.cafeProfile.logoUrl)}
+                    alt={`${activeCampaign.cafeProfile.cafeName} logo`}
+                    className="h-11 w-11 rounded-full border-2 border-white bg-white object-cover"
+                  />
+                </div>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#8F4326]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#C13584]">
                     Your Active Campaign
                   </p>
-                  <h2 className="truncate text-sm font-bold text-[#241914]">
+                  <h2 className="truncate text-sm font-bold text-[#262626]">
                     {activeCampaign.cafeProfile.cafeName}
                   </h2>
-                  <p className="truncate text-xs text-[#62524A]">{activeCampaign.title}</p>
+                  <p className="truncate text-xs text-[#665D58]">{activeCampaign.title}</p>
                 </div>
               </div>
 
-              <div className="mt-4 rounded-2xl bg-[#F9F6F1] p-3">
+              <div className="mt-4 rounded-2xl bg-[#FFF9F5] p-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#62524A]">Checklist guidance</span>
-                  <span className="font-bold text-[#241914]">{overallPercent}%</span>
+                  <span className="font-semibold text-[#665D58]">Checklist guidance</span>
+                  <span className="font-bold text-[#262626]">{overallPercent}%</span>
                 </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#E7DDD3]">
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#EFE2D9]">
                   <div
-                    className="h-full rounded-full bg-[#B85D3B] transition-all"
+                    className="bg-brand-gradient h-full rounded-full transition-all"
                     style={{ width: `${overallPercent}%` }}
                   />
                 </div>
-                <p className="mt-1.5 text-[11px] text-[#62524A]">
-                  Objective: <strong className="text-[#241914]">{activeCampaign.primaryObjective}</strong>
+                <p className="mt-1.5 text-[11px] text-[#665D58]">
+                  Objective: <strong className="text-[#262626]">{activeCampaign.primaryObjective}</strong>
                 </p>
               </div>
 
@@ -610,14 +607,14 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
                 <button
                   type="button"
                   onClick={() => onSelectTab('planner')}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#B85D3B] px-3 py-2 text-xs font-semibold text-white hover:bg-[#98492B]"
+                  className="btn-brand-gradient inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
                 >
                   <CalendarPlus className="h-3.5 w-3.5" /> New Post
                 </button>
                 <button
                   type="button"
                   onClick={() => onSelectTab('plan')}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E7DDD3] bg-white px-3 py-2 text-xs font-semibold text-[#241914] hover:border-[#B85D3B]"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#EFE2D9] bg-white px-3 py-2 text-xs font-semibold text-[#262626] hover:border-[#C13584]"
                 >
                   My Campaign
                 </button>
@@ -625,26 +622,26 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
             </section>
 
             {/* 2. Weekly Campaign Tip Card */}
-            <section className="rounded-3xl border border-[#E7DDD3] bg-gradient-to-br from-white to-[#FAF3EB] p-5 shadow-xs">
+            <section className="rounded-3xl border border-[#EFE2D9] bg-white p-5 shadow-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#B85D3B]">
-                  <Lightbulb className="h-4 w-4" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#C13584]">
+                  <Lightbulb className="h-4 w-4 text-[#F77737]" aria-hidden="true" />
                   Weekly Campaign Tip
                 </span>
                 <button
                   type="button"
                   onClick={() => setTipIndex((i) => i + 1)}
-                  className="text-[11px] font-semibold text-[#62524A] hover:text-[#B85D3B]"
+                  className="text-[11px] font-semibold text-[#665D58] hover:text-[#C13584]"
                 >
                   Next tip →
                 </button>
               </div>
-              <h3 className="mt-2.5 text-sm font-bold text-[#241914]">{currentTip.title}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#62524A]">{currentTip.body}</p>
+              <h3 className="mt-2.5 text-sm font-bold text-[#262626]">{currentTip.title}</h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#665D58]">{currentTip.body}</p>
               <button
                 type="button"
                 onClick={() => onSelectTab('coach')}
-                className="mt-3.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#B85D3B] hover:underline"
+                className="mt-3.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#C13584] hover:underline"
               >
                 <Sparkles className="h-3.5 w-3.5" /> Ask AI Campaign Coach
               </button>

@@ -2,15 +2,25 @@
 
 @layer base {
   :root {
-    --bg-canvas: #f9f6f1;
+    --bg-canvas: #fff9f5;
     --surface-card: #ffffff;
-    --surface-soft: #f5efe7;
-    --ink-espresso: #241914;
-    --ink-muted: #62524a;
-    --accent-terracotta: #b85d3b;
-    --accent-terracotta-dark: #98492b;
-    --accent-sage: #38664e;
-    --border-warm: #e7ddd3;
+    --surface-soft: #fcf2eb;
+    --ink-charcoal: #262626;
+    --ink-muted: #665d58;
+    --border-warm: #efe2d9;
+    --grad-purple: #833ab4;
+    --grad-magenta: #c13584;
+    --grad-pink: #e1306c;
+    --grad-orange: #f77737;
+    --grad-gold: #fcaf45;
+    --brand-gradient: linear-gradient(
+      135deg,
+      #833ab4 0%,
+      #c13584 28%,
+      #e1306c 54%,
+      #f77737 80%,
+      #fcaf45 100%
+    );
   }
 
   html {
@@ -20,7 +30,7 @@
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     background-color: var(--bg-canvas);
-    color: var(--ink-espresso);
+    color: var(--ink-charcoal);
     overflow-x: hidden;
   }
 
@@ -33,7 +43,7 @@
 
   button,
   a {
-    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity, filter;
     transition-duration: 150ms;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
@@ -43,9 +53,30 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #b85d3b;
+    outline: 2px solid #c13584;
     outline-offset: 2px;
   }
+}
+
+/* Selective Instagram-inspired gradient accents (buttons, rings, active indicators only) */
+.bg-brand-gradient {
+  background-image: var(--brand-gradient);
+}
+
+.btn-brand-gradient {
+  background-image: var(--brand-gradient);
+  color: #ffffff;
+  box-shadow: 0 2px 10px -2px rgba(193, 53, 132, 0.35);
+}
+
+.btn-brand-gradient:hover {
+  filter: brightness(0.95);
+  box-shadow: 0 4px 14px -2px rgba(225, 48, 108, 0.42);
+}
+
+.ring-brand-gradient {
+  background-image: var(--brand-gradient);
+  padding: 2.5px;
 }
 
 /* Subtle warm scrollbars */
@@ -59,15 +90,15 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d8c9bc;
+  background: #decbc0;
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #bda897;
+  background: #c5aea0;
 }
 
-/* Hide scrollbars cleanly for horizontal story/filter strips while keeping touch scroll */
+/* Hide scrollbars cleanly for horizontal highlight strips while keeping touch scroll */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

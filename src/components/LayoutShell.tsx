@@ -152,14 +152,14 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
         aria-current={active ? 'page' : undefined}
         className={`group flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-[14px] font-semibold transition ${
           active
-            ? 'bg-[#B85D3B] text-white shadow-sm'
-            : 'text-[#4A3B34] hover:bg-[#F5EFE7] hover:text-[#241914]'
+            ? 'btn-brand-gradient shadow-sm'
+            : 'text-[#443C38] hover:bg-[#FFF2EA] hover:text-[#262626]'
         }`}
       >
         <span className="flex items-center gap-3 min-w-0">
           <Icon
             className={`h-[18px] w-[18px] shrink-0 ${
-              active ? 'text-white' : 'text-[#7A685E] group-hover:text-[#B85D3B]'
+              active ? 'text-white' : 'text-[#7A6F69] group-hover:text-[#C13584]'
             }`}
             aria-hidden="true"
           />
@@ -168,7 +168,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
         {item.badge && (
           <span
             className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-              active ? 'bg-white/20 text-white' : 'bg-[#F3E9DE] text-[#8F4326]'
+              active ? 'bg-white/25 text-white' : 'bg-[#FDEBF3] text-[#C13584]'
             }`}
           >
             {item.badge}
@@ -179,7 +179,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col overflow-hidden border-r border-[#E7DDD3] bg-white text-[#241914]">
+    <div className="flex h-full flex-col overflow-hidden border-r border-[#EFE2D9] bg-white text-[#262626]">
       {/* Brand header */}
       <div className="flex shrink-0 items-center justify-between px-5 py-5">
         <button
@@ -187,14 +187,14 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
           onClick={() => handleNavClick(isTeacher ? 'teacher' : 'dashboard')}
           className="flex items-center gap-3 text-left"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#B85D3B] text-white shadow-sm">
+          <div className="bg-brand-gradient flex h-10 w-10 items-center justify-center rounded-2xl text-white shadow-sm">
             <Coffee className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <span className="font-display block text-[19px] font-bold leading-tight text-[#241914]">
+            <span className="font-display block text-[19px] font-bold leading-tight text-[#262626]">
               Campaign Studio
             </span>
-            <span className="block text-[11px] font-semibold tracking-wide text-[#8F4326]">
+            <span className="block text-[11px] font-semibold tracking-wide text-[#C13584]">
               Café Marketing Simulator
             </span>
           </div>
@@ -226,31 +226,30 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
       </div>
 
       {/* Bottom Active Profile / Class Card */}
-      <div className="shrink-0 border-t border-[#EFE7DF] bg-[#FCF9F5] p-3.5 space-y-2.5">
+      <div className="shrink-0 border-t border-[#EFE2D9] bg-[#FFF9F5] p-3.5 space-y-2.5">
         <button
           type="button"
           onClick={() => handleNavClick(isTeacher ? 'teacher' : 'setup')}
-          className="flex w-full items-center gap-3 rounded-2xl border border-[#E7DDD3] bg-white p-2.5 text-left hover:border-[#B85D3B]/60"
+          className="flex w-full items-center gap-3 rounded-2xl border border-[#EFE2D9] bg-white p-2.5 text-left hover:border-[#E1306C]/50"
         >
           {!isTeacher ? (
-            <img
-              src={resolveAssetUrl(activeCampaign.cafeProfile.logoUrl)}
-              alt={`${activeCampaign.cafeProfile.cafeName} avatar`}
-              className="h-9 w-9 shrink-0 rounded-full border border-[#E7DDD3] object-cover"
-            />
+            <span className="ring-brand-gradient shrink-0 rounded-full">
+              <img
+                src={resolveAssetUrl(activeCampaign.cafeProfile.logoUrl)}
+                alt={`${activeCampaign.cafeProfile.cafeName} avatar`}
+                className="h-8 w-8 rounded-full border-2 border-white bg-white object-cover"
+              />
+            </span>
           ) : (
-            <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-              style={{ backgroundColor: currentUser.avatarColour }}
-            >
+            <span className="bg-brand-gradient flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white">
               {currentUser.avatarInitials}
             </span>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-bold text-[#241914]">
+            <p className="truncate text-xs font-bold text-[#262626]">
               {isTeacher ? currentUser.fullName : activeCampaign.cafeProfile.cafeName}
             </p>
-            <p className="truncate text-[11px] text-[#62524A]">
+            <p className="truncate text-[11px] text-[#665D58]">
               {currentClass ? `${currentClass.name} · ${currentClass.joinCode}` : 'No group joined'}
             </p>
           </div>
@@ -263,7 +262,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
               setJoinFeedback(null);
               setJoinModalOpen(true);
             }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E7DDD3] bg-white px-3 py-2 text-xs font-semibold text-[#4A3B34] hover:border-[#B85D3B] hover:text-[#B85D3B]"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#EFE2D9] bg-white px-3 py-2 text-xs font-semibold text-[#262626] hover:border-[#C13584] hover:text-[#C13584]"
           >
             <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Join Group with Code</span>
@@ -274,7 +273,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
   );
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#F9F6F1] text-[#241914] lg:flex">
+    <div className="min-h-screen overflow-x-hidden bg-[#FFF9F5] text-[#262626] lg:flex">
       {/* Desktop Left Navigation Rail */}
       <aside className="hidden lg:sticky lg:top-0 lg:block lg:h-screen lg:w-64 lg:shrink-0">
         {sidebarContent}
@@ -317,15 +316,15 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
                 onClick={() => handleNavClick(isTeacher ? 'teacher' : 'dashboard')}
                 className="flex items-center gap-2 lg:hidden"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#B85D3B] text-white">
+                <span className="bg-brand-gradient flex h-8 w-8 items-center justify-center rounded-xl text-white">
                   <Coffee className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <span className="font-display text-base font-bold text-[#241914]">Campaign Studio</span>
+                <span className="font-display text-base font-bold text-[#262626]">Campaign Studio</span>
               </button>
 
               {/* Simulation & mode pills */}
               <div className="hidden items-center gap-2 sm:flex">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B85D3B]/25 bg-[#B85D3B]/8 px-3 py-1 text-xs font-semibold text-[#8F4326]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E1306C]/25 bg-[#FDEBF3]/70 px-3 py-1 text-xs font-semibold text-[#9E245B]">
                   <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
                   Classroom Simulation
                 </span>
@@ -387,8 +386,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
                       }}
                       className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
                         teacherPreviewAsStudent
-                          ? 'border-[#B85D3B] bg-[#B85D3B] text-white hover:bg-[#98492B]'
-                          : 'border-[#E7DDD3] bg-white text-[#241914] hover:border-[#B85D3B]'
+                          ? 'btn-brand-gradient border-transparent'
+                          : 'border-[#EFE2D9] bg-white text-[#262626] hover:border-[#C13584]'
                       }`}
                     >
                       <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -418,7 +417,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
                   <button
                     type="button"
                     onClick={() => signOutSupabase()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#241914] px-3 py-2 text-xs font-semibold text-white hover:bg-[#B85D3B]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#262626] px-3 py-2 text-xs font-semibold text-white hover:bg-[#C13584]"
                   >
                     <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Sign Out</span>
@@ -451,13 +450,13 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
                 onClick={() => handleNavClick(item.id)}
                 aria-current={active ? 'page' : undefined}
                 className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-semibold ${
-                  active ? 'text-[#B85D3B]' : 'text-[#62524A] hover:text-[#241914]'
+                  active ? 'text-[#C13584]' : 'text-[#665D58] hover:text-[#262626]'
                 }`}
               >
                 <Icon className={`h-5 w-5 ${active ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} aria-hidden="true" />
                 <span className="truncate">{item.mobileLabel || item.label}</span>
                 {active && (
-                  <span className="absolute bottom-0.5 h-1 w-6 rounded-full bg-[#B85D3B]" aria-hidden="true" />
+                  <span className="bg-brand-gradient absolute bottom-0.5 h-1 w-7 rounded-full" aria-hidden="true" />
                 )}
               </button>
             );
@@ -533,7 +532,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#B85D3B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#98492B]"
+                  className="btn-brand-gradient rounded-xl px-4 py-2 text-sm font-semibold"
                 >
                   Join Group
                 </button>

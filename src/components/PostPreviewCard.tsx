@@ -159,12 +159,7 @@ export const PostPreviewCard: React.FC<PostPreviewCardProps> = ({
       {/* Social Post Header */}
       <header className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
-          <div
-            className="shrink-0 rounded-full p-[2px]"
-            style={{
-              background: `linear-gradient(135deg, ${post.cafePrimaryColour || '#B85D3B'}, #E5B293)`,
-            }}
-          >
+          <div className="ring-brand-gradient shrink-0 rounded-full">
             <img
               src={resolveAssetUrl(post.cafeLogoUrl)}
               alt={`${post.cafeName} profile image`}
@@ -173,14 +168,14 @@ export const PostPreviewCard: React.FC<PostPreviewCardProps> = ({
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <h3 className="truncate text-sm font-bold text-[#241914]">{post.cafeName}</h3>
+              <h3 className="truncate text-sm font-bold text-[#262626]">{post.cafeName}</h3>
               {previewMode && (
-                <span className="rounded-full bg-[#F5EFE7] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#8F4326]">
+                <span className="rounded-full bg-[#FDEBF3] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#C13584]">
                   Preview
                 </span>
               )}
             </div>
-            <p className="truncate text-xs text-[#62524A]">
+            <p className="truncate text-xs text-[#665D58]">
               {post.authorName} · <time dateTime={post.plannedAt}>{formattedDate}</time>
             </p>
           </div>
@@ -250,8 +245,8 @@ export const PostPreviewCard: React.FC<PostPreviewCardProps> = ({
               aria-label={hasLiked ? 'Unlike post' : 'Like post'}
               className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
                 hasLiked
-                  ? 'bg-[#B85D3B] text-white shadow-xs'
-                  : 'bg-[#F5EFE7] text-[#241914] hover:bg-[#EDE3D7]'
+                  ? 'btn-brand-gradient'
+                  : 'bg-[#FFF2EA] text-[#262626] hover:bg-[#FCE4EC] hover:text-[#C13584]'
               } disabled:cursor-default disabled:opacity-80`}
             >
               <Heart className={`h-4 w-4 ${hasLiked ? 'fill-current' : ''}`} aria-hidden="true" />
@@ -286,11 +281,11 @@ export const PostPreviewCard: React.FC<PostPreviewCardProps> = ({
               aria-expanded={showLearningDrawer}
               className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                 showLearningDrawer
-                  ? 'border-[#B85D3B] bg-[#B85D3B]/10 text-[#8F4326]'
-                  : 'border-[#E7DDD3] bg-white text-[#4A3B34] hover:border-[#B85D3B]'
+                  ? 'border-[#E1306C] bg-[#FDEBF3] text-[#9E245B]'
+                  : 'border-[#EFE2D9] bg-white text-[#262626] hover:border-[#C13584]'
               }`}
             >
-              <Lightbulb className="h-3.5 w-3.5 text-[#B85D3B]" aria-hidden="true" />
+              <Lightbulb className="h-3.5 w-3.5 text-[#E1306C]" aria-hidden="true" />
               <span>Campaign learning</span>
               {showLearningDrawer ? (
                 <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -354,7 +349,7 @@ export const PostPreviewCard: React.FC<PostPreviewCardProps> = ({
           {post.hashtags.length > 0 && (
             <div className="flex flex-wrap gap-x-2 gap-y-1">
               {post.hashtags.map((tag, i) => (
-                <span key={`${tag}-${i}`} className="text-xs font-semibold text-[#98492B]">
+                <span key={`${tag}-${i}`} className="text-xs font-semibold text-[#C13584]">
                   {tag.startsWith('#') ? tag : `#${tag}`}
                 </span>
               ))}
@@ -431,7 +426,7 @@ export const PostPreviewCard: React.FC<PostPreviewCardProps> = ({
                 href={post.websiteLink}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#B85D3B] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#98492B]"
+                className="btn-brand-gradient inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
               >
                 Visit Unit 15 Site
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -707,7 +702,7 @@ export const PostPreviewCard: React.FC<PostPreviewCardProps> = ({
               />
               <button
                 type="submit"
-                className="rounded-full bg-[#241914] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B85D3B]"
+                className="btn-brand-gradient rounded-full px-4 py-2 text-xs font-semibold"
               >
                 Post
               </button>

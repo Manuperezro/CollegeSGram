@@ -224,7 +224,7 @@ export const AnalyticsSeoView: React.FC = () => {
         <button
           type="button"
           onClick={handleSaveNotesAndSeo}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#B85D3B] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#9E4C2D]"
+          className="btn-brand-gradient inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
         >
           <Save className="h-4 w-4" /> Save Interpretation & SEO
         </button>

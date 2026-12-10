@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Trash2,
   UserMinus,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { AppTab } from '../types/campaign';
@@ -36,6 +37,7 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({ onInspectCampaig
     analyticsByPost,
     createClass,
     deleteClass,
+    assignStudentToClass,
     moveStudentToClass,
     removeStudentFromClass,
     refreshClasses,
@@ -135,6 +137,25 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({ onInspectCampaig
   };
 
   const otherClasses = classes.filter((c) => c.id !== activeClass?.id);
+
+  // All registered students in the database vs students not yet enrolled in any group
+  const allStudents = useMemo(
+    () =>
+      Object.values(users)
+        .filter((u) => u.role === 'student')
+        .sort((a, b) => a.fullName.localeCompare(b.fullName)),
+    [users],
+  );
+
+  const enrolledStudentIds = useMemo(
+    () => new Set(classes.flatMap((c) => c.memberIds)),
+    [classes],
+  );
+
+  const unassignedStudents = useMemo(
+    () => allStudents.filter((s) => !enrolledStudentIds.has(s.id)),
+    [allStudents, enrolledStudentIds],
+  );
 
   return (
     <div className="space-y-6">
@@ -337,6 +358,78 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({ onInspectCampaig
           </button>
         </form>
       </section>
+
+      {/* Unassigned Students (Registered in Database, Not Yet in a Group) */}
+      {unassignedStudents.length > 0 && (
+        <section className="rounded-2xl border border-amber-300/80 bg-amber-50/70 p-6 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <UserPlus className="h-5 w-5 text-[#C13584]" />
+              <div>
+                <h2 className="font-display text-lg font-bold text-[#262626]">
+                  Unassigned Students ({unassignedStudents.length})
+                </h2>
+                <p className="text-xs text-[#665D58]">
+                  These students have registered in Campaign Studio but have not joined a group yet. Assign them directly to Group A or Group B below.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {unassignedStudents.map((student) => (
+              <div
+                key={student.id}
+                className="flex flex-col justify-between gap-2 rounded-xl border border-[#EFE2D9] bg-white px-4 py-3 text-xs sm:flex-row sm:items-center"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                    style={{ backgroundColor: student.avatarColour || '#C13584' }}
+                  >
+                    {student.avatarInitials}
+                  </span>
+                  <div>
+                    <span className="font-bold text-[#262626]">{student.fullName}</span>
+                    <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-950">
+                      Not in a group
+                    </span>
+                  </div>
+                </div>
+
+                {classes.length === 0 ? (
+                  <span className="text-[11px] font-semibold text-[#665D58]">
+                    Create Group A or B above first to assign
+                  </span>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label={`Assign ${student.fullName} to a group`}
+                      defaultValue=""
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          assignStudentToClass(student.id, e.target.value);
+                          e.target.value = '';
+                        }
+                      }}
+                      className="rounded-lg border border-[#EFE2D9] bg-[#FFF9F5] px-3 py-1.5 text-xs font-semibold text-[#262626]"
+                    >
+                      <option value="" disabled>
+                        Assign to group...
+                      </option>
+                      {classes.map((cls) => (
+                        <option key={cls.id} value={cls.id}>
+                          {cls.name} ({cls.joinCode})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Group Student Roster — Move students between Group A / Group B */}
       {activeClass && (

@@ -165,7 +165,25 @@ export async function fetchWorkspaceFromSupabase(
     [currentUser.id]: currentUser,
   };
 
-  if (allUserIds.length > 0) {
+  // Teachers & admins fetch all student profiles so unassigned students (who haven't joined a group yet) appear in Teacher Hub
+  if (currentUser.role === 'teacher' || currentUser.role === 'admin') {
+    const { data: allProfRows } = await supabase
+      .from('profiles')
+      .select('id, full_name, role')
+      .order('full_name', { ascending: true });
+
+    for (const p of allProfRows || []) {
+      const role = (p.role as UserProfile['role']) || 'student';
+      users[p.id] = {
+        id: p.id,
+        fullName: p.full_name || 'Student',
+        email: '',
+        role,
+        avatarInitials: makeInitials(p.full_name || 'CS'),
+        avatarColour: role === 'teacher' || role === 'admin' ? '#1E2D45' : '#C13584',
+      };
+    }
+  } else if (allUserIds.length > 0) {
     const { data: profRows } = await supabase
       .from('profiles')
       .select('id, full_name, role')
@@ -179,7 +197,7 @@ export async function fetchWorkspaceFromSupabase(
         email: '',
         role,
         avatarInitials: makeInitials(p.full_name || 'CS'),
-        avatarColour: role === 'teacher' || role === 'admin' ? '#1E2D45' : '#B85D3B',
+        avatarColour: role === 'teacher' || role === 'admin' ? '#1E2D45' : '#C13584',
       };
     }
   }

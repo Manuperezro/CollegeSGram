@@ -84,6 +84,7 @@ interface AppContextValue {
   createClass: (name: string, academicYear: string, customJoinCode?: string) => Promise<Classroom | null>;
   deleteClass: (classId: string) => Promise<boolean>;
   joinClassByCode: (joinCode: string) => Promise<{ ok: boolean; message: string }>;
+  assignStudentToClass: (studentId: string, classId: string) => Promise<void>;
   moveStudentToClass: (studentId: string, fromClassId: string, toClassId: string) => Promise<void>;
   removeStudentFromClass: (classId: string, studentId: string) => Promise<void>;
   refreshClasses: () => Promise<void>;
@@ -1240,6 +1241,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { ok: true, message: `Successfully joined ${target.name}.` };
   };
 
+  const assignStudentToClass = async (studentId: string, classId: string) => {
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase
+        .from('class_memberships')
+        .upsert({ class_id: classId, user_id: studentId }, { onConflict: 'class_id,user_id' });
+      if (error) {
+        showToast(`Could not assign student: ${error.message}`, 'error');
+        return;
+      }
+      await syncFullWorkspace();
+      showToast('Student assigned to group in database!');
+      return;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      classes: prev.classes.map((c) =>
+        c.id === classId ? { ...c, memberIds: Array.from(new Set([...c.memberIds, studentId])) } : c,
+      ),
+    }));
+    showToast('Student assigned to group!');
+  };
+
   const moveStudentToClass = async (studentId: string, fromClassId: string, toClassId: string) => {
     if (fromClassId === toClassId) return;
     if (isSupabaseConfigured && supabase) {
@@ -1461,6 +1485,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createClass,
         deleteClass,
         joinClassByCode,
+        assignStudentToClass,
         moveStudentToClass,
         removeStudentFromClass,
         refreshClasses,

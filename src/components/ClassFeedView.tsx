@@ -7,6 +7,9 @@ import {
   ExternalLink,
   Flame,
   FlaskConical,
+  Grid3X3,
+  Heart,
+  LayoutList,
   Lightbulb,
   MapPin,
   MessageCircle,
@@ -16,16 +19,20 @@ import {
   Store,
   Target,
   Users,
+  X,
 } from 'lucide-react';
-import { AppTab, SimulatedPlatform } from '../types/campaign';
+import { AppTab, CampaignPost, SimulatedPlatform } from '../types/campaign';
 import { resolveAssetUrl, SIMULATED_PLATFORMS } from '../lib/constants';
-import { computeStageProgress } from '../lib/progressUtils';
+import { computeStageProgress, MIN_REQUIRED_POSTS } from '../lib/progressUtils';
+import { aggregateCampaignMetrics } from '../lib/simulationEngine';
 import { useApp } from '../lib/store';
 import { PostPreviewCard } from './PostPreviewCard';
 
 interface ClassFeedViewProps {
   onSelectTab: (tab: AppTab) => void;
 }
+
+type FeedViewMode = 'classmates' | 'explore_grid' | 'all_class' | 'cafe_profile';
 
 const WEEKLY_TIPS = [
   {
@@ -57,6 +64,7 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
   const {
     isSupabaseMode,
     isSyncingData,
+    currentUser,
     currentClass,
     campaigns,
     activeCampaign,
@@ -66,7 +74,11 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
     refreshClasses,
   } = useApp();
 
-  const [viewMode, setViewMode] = useState<'class_feed' | 'cafe_profile'>('class_feed');
+  const isTeacher = currentUser.role === 'teacher' || currentUser.role === 'admin';
+
+  // Students land directly in "Classmates' Posts" so they immediately scroll & explore others' work
+  const [viewMode, setViewMode] = useState<FeedViewMode>(isTeacher ? 'all_class' : 'classmates');
+  const [profileLayout, setProfileLayout] = useState<'grid' | 'feed'>('grid');
   const [sortBy, setSortBy] = useState<'latest' | 'most_liked'>('latest');
   const [platformFilter, setPlatformFilter] = useState<'all' | SimulatedPlatform>('all');
   const [objectiveFilter, setObjectiveFilter] = useState<string>('all');
@@ -74,6 +86,7 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
   const [tipIndex, setTipIndex] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [feedError, setFeedError] = useState<string | null>(null);
+  const [modalPostId, setModalPostId] = useState<string | null>(null);
 
   // Map campaignId -> campaign objective for post cards and objective filter
   const objectiveByCampaignId = useMemo(() => {
@@ -84,13 +97,46 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
     return map;
   }, [campaigns]);
 
-  // Unique cafés currently represented in this class feed (for the top circular story/highlight strip)
-  const classCafes = useMemo(() => {
+  // Strictly OTHER students' published posts in the same class
+  const classmatesOnlyPosts = useMemo(() => {
+    if (isTeacher) return classFeedPosts;
+    return classFeedPosts.filter(
+      (p) => p.authorId !== currentUser.id && p.campaignId !== activeCampaign.id,
+    );
+  }, [classFeedPosts, currentUser.id, activeCampaign.id, isTeacher]);
+
+  // Own published posts for My Café profile
+  const myPublishedPosts = useMemo(
+    () => activeCampaignPosts.filter((p) => p.status === 'published'),
+    [activeCampaignPosts],
+  );
+
+  const myTotals = useMemo(() => {
+    const metrics = myPublishedPosts.map((p) => analyticsByPost[p.id]).filter(Boolean);
+    return aggregateCampaignMetrics(metrics);
+  }, [myPublishedPosts, analyticsByPost]);
+
+  // Base list depending on selected mode (strictly scoped to currentClass)
+  const basePostsForMode = useMemo(() => {
+    if (viewMode === 'classmates' || viewMode === 'explore_grid') return classmatesOnlyPosts;
+    if (viewMode === 'cafe_profile') return myPublishedPosts;
+    return classFeedPosts;
+  }, [viewMode, classmatesOnlyPosts, myPublishedPosts, classFeedPosts]);
+
+  // Unique cafés represented in the current mode (for the top Instagram-style story ring strip)
+  const visibleCafes = useMemo(() => {
     const seen = new Map<
       string,
-      { campaignId: string; cafeName: string; authorName: string; logoUrl: string; primaryColour: string; postCount: number }
+      {
+        campaignId: string;
+        cafeName: string;
+        authorName: string;
+        logoUrl: string;
+        primaryColour: string;
+        postCount: number;
+      }
     >();
-    for (const post of classFeedPosts) {
+    for (const post of basePostsForMode) {
       const existing = seen.get(post.campaignId);
       if (existing) {
         existing.postCount += 1;
@@ -100,13 +146,13 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
           cafeName: post.cafeName,
           authorName: post.authorName,
           logoUrl: post.cafeLogoUrl,
-          primaryColour: post.cafePrimaryColour || '#B85D3B',
+          primaryColour: post.cafePrimaryColour || '#C13584',
           postCount: 1,
         });
       }
     }
     return Array.from(seen.values());
-  }, [classFeedPosts]);
+  }, [basePostsForMode]);
 
   // Available campaign objectives present in this class feed
   const availableObjectives = useMemo(() => {
@@ -120,11 +166,14 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
 
   // Filtered & sorted posts strictly within currentClass
   const visiblePosts = useMemo(() => {
-    const filtered = classFeedPosts.filter((p) => {
-      if (viewMode === 'cafe_profile' && p.campaignId !== activeCampaign.id) return false;
-      if (viewMode === 'class_feed' && selectedCafeId !== 'all' && p.campaignId !== selectedCafeId) return false;
+    const filtered = basePostsForMode.filter((p) => {
+      if (viewMode !== 'cafe_profile' && selectedCafeId !== 'all' && p.campaignId !== selectedCafeId) {
+        return false;
+      }
       if (platformFilter !== 'all' && p.platform !== platformFilter) return false;
-      if (objectiveFilter !== 'all' && objectiveByCampaignId[p.campaignId] !== objectiveFilter) return false;
+      if (objectiveFilter !== 'all' && objectiveByCampaignId[p.campaignId] !== objectiveFilter) {
+        return false;
+      }
       return true;
     });
 
@@ -137,16 +186,25 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
       return b.plannedAt.localeCompare(a.plannedAt);
     });
   }, [
-    classFeedPosts,
+    basePostsForMode,
     viewMode,
     selectedCafeId,
     platformFilter,
     objectiveFilter,
     sortBy,
-    activeCampaign.id,
     objectiveByCampaignId,
     analyticsByPost,
   ]);
+
+  // Resolve live post object for the Explore/Profile lightbox modal so likes & comments update live
+  const modalPost: CampaignPost | null = useMemo(() => {
+    if (!modalPostId) return null;
+    return (
+      classFeedPosts.find((p) => p.id === modalPostId) ||
+      myPublishedPosts.find((p) => p.id === modalPostId) ||
+      null
+    );
+  }, [modalPostId, classFeedPosts, myPublishedPosts]);
 
   // Active campaign progress for right-hand context panel
   const stages = useMemo(
@@ -154,6 +212,7 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
     [activeCampaign, activeCampaignPosts],
   );
   const overallPercent = Math.round(stages.reduce((s, st) => s + st.percent, 0) / stages.length);
+  const postAimPercent = Math.min(100, Math.round((myPublishedPosts.length / MIN_REQUIRED_POSTS) * 100));
 
   // Recent classmate activity derived strictly from classFeedPosts (no fabricated live events)
   const recentActivity = useMemo(() => {
@@ -195,6 +254,11 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
     setSortBy('latest');
   };
 
+  const handleModeChange = (mode: FeedViewMode) => {
+    setViewMode(mode);
+    setSelectedCafeId('all');
+  };
+
   const handleRefreshFeed = async () => {
     setFeedError(null);
     setIsRefreshing(true);
@@ -209,6 +273,69 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
 
   const currentTip = WEEKLY_TIPS[tipIndex % WEEKLY_TIPS.length];
 
+  const renderPhotoGrid = (postsToShow: CampaignPost[]) => (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+      {postsToShow.map((post) => {
+        const stats = analyticsByPost[post.id];
+        const totalLikes = (stats?.likes ?? 0) + post.likedByUserIds.length;
+        const totalComments =
+          (stats?.comments ?? 0) + post.comments.filter((c) => !c.isHiddenByTeacher).length;
+        const imgUrl = post.mediaUrl ? resolveAssetUrl(post.mediaUrl, '') : '';
+
+        return (
+          <button
+            key={post.id}
+            type="button"
+            onClick={() => setModalPostId(post.id)}
+            aria-label={`Open post by ${post.cafeName}: ${post.caption.slice(0, 60)}`}
+            className="group relative aspect-square overflow-hidden rounded-2xl border border-[#EFE2D9] bg-[#FFF2EA] text-left shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C13584]"
+          >
+            {imgUrl ? (
+              <img
+                src={imgUrl}
+                alt={post.mediaAlt || `${post.cafeName} post`}
+                className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+              />
+            ) : (
+              <div className="flex h-full w-full flex-col justify-between p-3.5 bg-gradient-to-br from-[#FFF9F5] to-[#FDEBF3]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#C13584]">
+                  {post.format}
+                </span>
+                <p className="line-clamp-4 text-xs font-semibold text-[#262626]">{post.caption}</p>
+                <span className="truncate text-[10px] font-semibold text-[#665D58]">
+                  {post.cafeName}
+                </span>
+              </div>
+            )}
+
+            {/* Platform badge top-left */}
+            <span
+              className="absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold text-white shadow-xs"
+              style={{ backgroundColor: SIMULATED_PLATFORMS[post.platform].badgeColour }}
+            >
+              {SIMULATED_PLATFORMS[post.platform].name}
+            </span>
+
+            {/* Hover & bottom overlay with café name and simulated counts */}
+            <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-black/20 to-transparent p-2.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
+              <p className="truncate text-xs font-bold text-white">{post.cafeName}</p>
+              <div className="mt-1 flex items-center gap-3 text-[11px] font-semibold text-white/95">
+                <span className="inline-flex items-center gap-1">
+                  <Heart className="h-3.5 w-3.5 fill-white" aria-hidden="true" />
+                  {totalLikes}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <MessageCircle className="h-3.5 w-3.5 fill-white" aria-hidden="true" />
+                  {totalComments}
+                </span>
+              </div>
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       {/* Top Feed Header */}
@@ -216,63 +343,120 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E1306C]/25 bg-[#FDEBF3]/80 px-3 py-1 text-xs font-semibold text-[#9E245B]">
             <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-            Private to {currentClass?.name || 'Your Class'} · Simulated Classroom Feed
+            Private to {currentClass?.name || 'Your Class'} · Simulated Social Feed
           </div>
           <h1 className="font-display mt-2 text-2xl font-bold text-[#262626] sm:text-3xl">
-            Class Feed
+            Class Social Feed
           </h1>
           <p className="mt-1 text-sm text-[#665D58]">
-            Explore classmates’ café campaigns, test audience engagement and leave constructive peer feedback.
+            Scroll classmates’ café campaigns in your class group, interact with posts and leave constructive peer feedback.
           </p>
         </div>
 
-        {/* Feed vs Profile View Toggle */}
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-2xl border border-[#E7DDD3] bg-white p-1 shadow-xs">
-            <button
-              type="button"
-              onClick={() => setViewMode('class_feed')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold ${
-                viewMode === 'class_feed'
-                  ? 'bg-[#241914] text-white'
-                  : 'text-[#62524A] hover:text-[#241914]'
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" /> Class Feed
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('cafe_profile')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold ${
-                viewMode === 'cafe_profile'
-                  ? 'btn-brand-gradient'
-                  : 'text-[#665D58] hover:text-[#262626]'
-              }`}
-            >
-              <Store className="h-3.5 w-3.5" /> My Café
-            </button>
-          </div>
+        <button
+          type="button"
+          onClick={handleRefreshFeed}
+          className="inline-flex items-center gap-1.5 self-start rounded-2xl border border-[#EFE2D9] bg-white px-3.5 py-2 text-xs font-semibold text-[#262626] hover:border-[#C13584] hover:text-[#C13584] sm:self-auto"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+          Refresh Feed
+        </button>
+      </div>
+
+      {/* Instagram-Inspired Mode Switcher Bar */}
+      <div
+        role="tablist"
+        aria-label="Class social space views"
+        className="flex flex-wrap items-center gap-2 rounded-3xl border border-[#EFE2D9] bg-white p-2 shadow-xs"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={viewMode === 'classmates'}
+          onClick={() => handleModeChange('classmates')}
+          className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold transition sm:flex-none ${
+            viewMode === 'classmates'
+              ? 'btn-brand-gradient shadow-xs'
+              : 'text-[#665D58] hover:bg-[#FFF9F5] hover:text-[#262626]'
+          }`}
+        >
+          <Users className="h-4 w-4" aria-hidden="true" />
+          <span>{isTeacher ? 'Student Feed' : "Classmates' Feed"}</span>
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+              viewMode === 'classmates'
+                ? 'bg-white/25 text-white'
+                : 'bg-[#FDEBF3] text-[#C13584]'
+            }`}
+          >
+            {classmatesOnlyPosts.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={viewMode === 'explore_grid'}
+          onClick={() => handleModeChange('explore_grid')}
+          className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold transition sm:flex-none ${
+            viewMode === 'explore_grid'
+              ? 'btn-brand-gradient shadow-xs'
+              : 'text-[#665D58] hover:bg-[#FFF9F5] hover:text-[#262626]'
+          }`}
+        >
+          <Grid3X3 className="h-4 w-4" aria-hidden="true" />
+          <span>Explore Grid</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={viewMode === 'all_class'}
+          onClick={() => handleModeChange('all_class')}
+          className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold transition sm:flex-none ${
+            viewMode === 'all_class'
+              ? 'btn-brand-gradient shadow-xs'
+              : 'text-[#665D58] hover:bg-[#FFF9F5] hover:text-[#262626]'
+          }`}
+        >
+          <LayoutList className="h-4 w-4" aria-hidden="true" />
+          <span>All Class ({classFeedPosts.length})</span>
+        </button>
+
+        {!isTeacher && (
           <button
             type="button"
-            onClick={handleRefreshFeed}
-            aria-label="Refresh class feed"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-[#E7DDD3] bg-white text-[#62524A] hover:border-[#B85D3B] hover:text-[#B85D3B]"
+            role="tab"
+            aria-selected={viewMode === 'cafe_profile'}
+            onClick={() => handleModeChange('cafe_profile')}
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold transition sm:flex-none ${
+              viewMode === 'cafe_profile'
+                ? 'btn-brand-gradient shadow-xs'
+                : 'text-[#665D58] hover:bg-[#FFF9F5] hover:text-[#262626]'
+            }`}
           >
-            <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <Store className="h-4 w-4" aria-hidden="true" />
+            <span>My Café ({myPublishedPosts.length})</span>
           </button>
-        </div>
+        )}
       </div>
 
       {/* Main 2-Column Composition: Central Visual Feed + Right Context Rail */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* CENTRAL FEED COLUMN */}
         <div className="space-y-5 xl:col-span-8">
-          {/* Classmate Café Highlights Strip (Instagram-inspired circular avatars) */}
-          {viewMode === 'class_feed' && classCafes.length > 0 && (
+          {/* Classmate Café Story-Style Ring Strip */}
+          {viewMode !== 'cafe_profile' && visibleCafes.length > 0 && (
             <section
               aria-label="Classmate cafés in your class"
-              className="rounded-3xl border border-[#E7DDD3] bg-white px-4 py-3.5 shadow-xs"
+              className="rounded-3xl border border-[#EFE2D9] bg-white px-4 py-3.5 shadow-xs"
             >
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#665D58]">
+                  {viewMode === 'all_class' ? 'Cafés in Your Class' : 'Classmates’ Cafés'}
+                </span>
+                <span className="text-[11px] text-[#8C7B71]">Tap a café to filter</span>
+              </div>
               <div className="no-scrollbar flex items-center gap-4 overflow-x-auto pb-1">
                 <button
                   type="button"
@@ -286,22 +470,20 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
                         : 'border-[#EFE2D9] bg-[#FFF9F5] text-[#262626] hover:border-[#C13584]'
                     }`}
                   >
-                    All ({classFeedPosts.length})
+                    All ({basePostsForMode.length})
                   </span>
                   <span className="max-w-[72px] truncate text-[11px] font-semibold text-[#262626]">
-                    All Class
+                    Everyone
                   </span>
                 </button>
 
-                {classCafes.map((cafe) => {
+                {visibleCafes.map((cafe) => {
                   const active = selectedCafeId === cafe.campaignId;
                   return (
                     <button
                       key={cafe.campaignId}
                       type="button"
-                      onClick={() =>
-                        setSelectedCafeId(active ? 'all' : cafe.campaignId)
-                      }
+                      onClick={() => setSelectedCafeId(active ? 'all' : cafe.campaignId)}
                       className="flex shrink-0 flex-col items-center gap-1.5 text-center"
                     >
                       <span
@@ -316,11 +498,11 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
                         />
                       </span>
                       <span
-                        className={`max-w-[78px] truncate text-[11px] ${
+                        className={`max-w-[82px] truncate text-[11px] ${
                           active ? 'font-bold text-[#C13584]' : 'font-medium text-[#262626]'
                         }`}
                       >
-                        {cafe.cafeName.split(' ')[0]}
+                        {cafe.cafeName.split(' ')[0]} ({cafe.postCount})
                       </span>
                     </button>
                   );
@@ -329,75 +511,127 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
             </section>
           )}
 
-          {/* Café Profile Banner when "My Café" mode is active */}
+          {/* Instagram-Style Café Profile Header when "My Café" mode is active */}
           {viewMode === 'cafe_profile' && (
-            <section className="overflow-hidden rounded-3xl border border-[#E7DDD3] bg-white shadow-xs">
-              <div
-                className="h-28"
-                style={{
-                  background: `linear-gradient(135deg, ${activeCampaign.cafeProfile.primaryColour}, ${activeCampaign.cafeProfile.accentColour})`,
-                }}
-              />
-              <div className="flex flex-col gap-4 px-5 pb-5 sm:flex-row sm:items-end sm:justify-between">
-                <div className="flex items-end gap-4">
-                  <img
-                    src={resolveAssetUrl(activeCampaign.cafeProfile.logoUrl)}
-                    alt={`${activeCampaign.cafeProfile.cafeName} logo`}
-                    className="-mt-12 h-22 w-22 rounded-full border-4 border-white bg-white object-cover shadow-md"
-                  />
-                  <div>
-                    <h2 className="font-display text-2xl font-bold text-[#241914]">
-                      {activeCampaign.cafeProfile.cafeName}
-                    </h2>
-                    <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-[#62524A]">
-                      <MapPin className="h-3.5 w-3.5 text-[#B85D3B]" />
-                      {activeCampaign.cafeProfile.location || 'Local UK Café'}
-                    </p>
+            <section className="overflow-hidden rounded-3xl border border-[#EFE2D9] bg-white shadow-xs">
+              <div className="bg-brand-gradient h-24" />
+              <div className="px-5 pb-5">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="flex items-end gap-4">
+                    <div className="ring-brand-gradient -mt-11 shrink-0 rounded-full">
+                      <img
+                        src={resolveAssetUrl(activeCampaign.cafeProfile.logoUrl)}
+                        alt={`${activeCampaign.cafeProfile.cafeName} logo`}
+                        className="h-20 w-20 rounded-full border-4 border-white bg-white object-cover"
+                      />
+                    </div>
+                    <div>
+                      <h2 className="font-display text-2xl font-bold text-[#262626]">
+                        {activeCampaign.cafeProfile.cafeName}
+                      </h2>
+                      <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-[#665D58]">
+                        <MapPin className="h-3.5 w-3.5 text-[#E1306C]" />
+                        {activeCampaign.cafeProfile.location || 'Local UK Café'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {activeCampaign.cafeProfile.websiteUrl && (
+                      <a
+                        href={activeCampaign.cafeProfile.websiteUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-brand-gradient inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+                      >
+                        Unit 15 Website <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onSelectTab('setup')}
+                      className="rounded-xl border border-[#EFE2D9] bg-[#FFF9F5] px-3.5 py-2 text-xs font-semibold text-[#262626] hover:border-[#C13584]"
+                    >
+                      Edit Profile
+                    </button>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {activeCampaign.cafeProfile.websiteUrl && (
-                    <a
-                      href={activeCampaign.cafeProfile.websiteUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#B85D3B] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#98492B]"
+
+                {activeCampaign.cafeProfile.description && (
+                  <p className="mt-4 text-sm leading-relaxed text-[#665D58]">
+                    {activeCampaign.cafeProfile.description}
+                  </p>
+                )}
+
+                {/* Profile Stats Row */}
+                <div className="mt-4 grid grid-cols-3 gap-2.5 rounded-2xl border border-[#EFE2D9] bg-[#FFF9F5] p-3 text-center">
+                  <div>
+                    <p className="text-lg font-bold text-[#262626]">
+                      {myPublishedPosts.length}{' '}
+                      <span className="text-xs font-medium text-[#665D58]">/ {MIN_REQUIRED_POSTS}</span>
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#665D58]">Published Posts</p>
+                  </div>
+                  <div>
+                    <p className="text-lg font-bold text-[#262626]">
+                      {myTotals.estimatedReach.toLocaleString('en-GB')}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#665D58]">Sim Reach</p>
+                  </div>
+                  <div>
+                    <p className="text-lg font-bold text-[#C13584]">{myTotals.websiteClicks}</p>
+                    <p className="text-[11px] font-semibold text-[#665D58]">Sim Website Clicks</p>
+                  </div>
+                </div>
+
+                {/* Grid vs Feed toggle for My Café */}
+                <div className="mt-4 flex items-center justify-between border-t border-[#EFE2D9] pt-3">
+                  <span className="text-xs font-semibold text-[#665D58]">
+                    Your published simulated posts
+                  </span>
+                  <div className="inline-flex rounded-full bg-[#FFF2EA] p-1">
+                    <button
+                      type="button"
+                      onClick={() => setProfileLayout('grid')}
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
+                        profileLayout === 'grid'
+                          ? 'bg-white text-[#262626] shadow-xs'
+                          : 'text-[#665D58]'
+                      }`}
                     >
-                      Unit 15 Website <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onSelectTab('setup')}
-                    className="rounded-xl border border-[#E7DDD3] bg-[#F9F6F1] px-3.5 py-2 text-xs font-semibold text-[#241914] hover:border-[#B85D3B]"
-                  >
-                    Edit Profile
-                  </button>
+                      <Grid3X3 className="h-3.5 w-3.5" /> Grid
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setProfileLayout('feed')}
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
+                        profileLayout === 'feed'
+                          ? 'bg-white text-[#262626] shadow-xs'
+                          : 'text-[#665D58]'
+                      }`}
+                    >
+                      <LayoutList className="h-3.5 w-3.5" /> Feed
+                    </button>
+                  </div>
                 </div>
               </div>
-              {activeCampaign.cafeProfile.description && (
-                <div className="border-t border-[#EFE7DF] px-5 py-3.5 text-sm leading-relaxed text-[#62524A]">
-                  {activeCampaign.cafeProfile.description}
-                </div>
-              )}
             </section>
           )}
 
           {/* Clean Feed Sort & Filter Bar */}
           <section
             aria-label="Filter class feed"
-            className="rounded-3xl border border-[#E7DDD3] bg-white p-3.5 shadow-xs space-y-3"
+            className="rounded-3xl border border-[#EFE2D9] bg-white p-3.5 shadow-xs space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               {/* Sort pills */}
-              <div className="inline-flex rounded-full bg-[#F5EFE7] p-1">
+              <div className="inline-flex rounded-full bg-[#FFF2EA] p-1">
                 <button
                   type="button"
                   onClick={() => setSortBy('latest')}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
                     sortBy === 'latest'
-                      ? 'bg-white text-[#241914] shadow-xs'
-                      : 'text-[#62524A] hover:text-[#241914]'
+                      ? 'bg-white text-[#262626] shadow-xs'
+                      : 'text-[#665D58] hover:text-[#262626]'
                   }`}
                 >
                   <Clock className="h-3.5 w-3.5" /> Latest
@@ -426,7 +660,7 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
                     id="feed-platform-filter"
                     value={platformFilter}
                     onChange={(e) => setPlatformFilter(e.target.value as 'all' | SimulatedPlatform)}
-                    className="rounded-full border border-[#E7DDD3] bg-[#F9F6F1] py-1.5 pl-8 pr-3 text-xs font-semibold text-[#241914]"
+                    className="rounded-full border border-[#EFE2D9] bg-[#FFF9F5] py-1.5 pl-8 pr-3 text-xs font-semibold text-[#262626]"
                   >
                     <option value="all">All platforms</option>
                     {(Object.keys(SIMULATED_PLATFORMS) as SimulatedPlatform[]).map((p) => (
@@ -446,7 +680,7 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
                     id="feed-objective-filter"
                     value={objectiveFilter}
                     onChange={(e) => setObjectiveFilter(e.target.value)}
-                    className="max-w-[200px] rounded-full border border-[#E7DDD3] bg-[#F9F6F1] py-1.5 pl-8 pr-3 text-xs font-semibold text-[#241914]"
+                    className="max-w-[200px] rounded-full border border-[#EFE2D9] bg-[#FFF9F5] py-1.5 pl-8 pr-3 text-xs font-semibold text-[#262626]"
                   >
                     <option value="all">All objectives</option>
                     {availableObjectives.map((obj) => (
@@ -461,7 +695,7 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="rounded-full px-2.5 py-1 text-xs font-semibold text-[#B85D3B] hover:bg-[#B85D3B]/10"
+                    className="rounded-full px-2.5 py-1 text-xs font-semibold text-[#C13584] hover:bg-[#FDEBF3]"
                   >
                     Clear
                   </button>
@@ -496,44 +730,63 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
               {[1, 2].map((n) => (
                 <div
                   key={n}
-                  className="animate-pulse overflow-hidden rounded-3xl border border-[#E7DDD3] bg-white p-5 space-y-4"
+                  className="animate-pulse overflow-hidden rounded-3xl border border-[#EFE2D9] bg-white p-5 space-y-4"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-[#EFE7DF]" />
+                    <div className="h-10 w-10 rounded-full bg-[#EFE2D9]" />
                     <div className="space-y-1.5">
-                      <div className="h-3.5 w-36 rounded bg-[#EFE7DF]" />
-                      <div className="h-2.5 w-24 rounded bg-[#F5EFE7]" />
+                      <div className="h-3.5 w-36 rounded bg-[#EFE2D9]" />
+                      <div className="h-2.5 w-24 rounded bg-[#FFF2EA]" />
                     </div>
                   </div>
-                  <div className="h-64 w-full rounded-2xl bg-[#F5EFE7]" />
-                  <div className="h-3 w-3/4 rounded bg-[#EFE7DF]" />
+                  <div className="h-64 w-full rounded-2xl bg-[#FFF2EA]" />
+                  <div className="h-3 w-3/4 rounded bg-[#EFE2D9]" />
                 </div>
               ))}
             </div>
           ) : visiblePosts.length === 0 ? (
-            /* Friendly Empty State */
+            /* Friendly Empty State tailored to the active tab */
             <div className="rounded-3xl border border-dashed border-[#D8C9BC] bg-white px-6 py-12 text-center shadow-xs">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F5EFE7] text-[#B85D3B]">
-                <CalendarPlus className="h-7 w-7" aria-hidden="true" />
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FDEBF3] text-[#C13584]">
+                {viewMode === 'classmates' || viewMode === 'explore_grid' ? (
+                  <Users className="h-7 w-7" aria-hidden="true" />
+                ) : (
+                  <CalendarPlus className="h-7 w-7" aria-hidden="true" />
+                )}
               </div>
-              <h2 className="font-display mt-4 text-xl font-bold text-[#241914]">
+              <h2 className="font-display mt-4 text-xl font-bold text-[#262626]">
                 {hasActiveFilters
                   ? 'No posts match your current filters'
-                  : 'No classmate posts published in this group yet'}
+                  : viewMode === 'classmates' || viewMode === 'explore_grid'
+                    ? 'Waiting for classmates to publish posts'
+                    : viewMode === 'cafe_profile'
+                      ? 'You have not published any simulated posts yet'
+                      : 'No posts published in this group yet'}
               </h2>
-              <p className="mx-auto mt-1.5 max-w-md text-sm text-[#62524A]">
+              <p className="mx-auto mt-1.5 max-w-md text-sm text-[#665D58]">
                 {hasActiveFilters
-                  ? 'Try clearing your platform or objective filters to view all published posts in your class.'
-                  : `Be the first in ${currentClass?.name || 'your class'} to share a café campaign post so classmates can explore it and leave helpful peer feedback.`}
+                  ? 'Try clearing your platform, objective or café filters to see more posts in your class.'
+                  : viewMode === 'classmates' || viewMode === 'explore_grid'
+                    ? `This space shows other students' posts from ${currentClass?.name || 'your class'} so you can scroll and review classmates' work. As soon as classmates publish, their posts will appear here.`
+                    : `Create and publish simulated café posts in your Content Planner (aim for at least ${MIN_REQUIRED_POSTS} posts) so classmates can interact and leave peer feedback.`}
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                 {hasActiveFilters && (
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="rounded-xl border border-[#DDD0C4] bg-[#F9F6F1] px-4 py-2.5 text-sm font-semibold text-[#241914] hover:border-[#B85D3B]"
+                    className="rounded-xl border border-[#EFE2D9] bg-[#FFF9F5] px-4 py-2.5 text-sm font-semibold text-[#262626] hover:border-[#C13584]"
                   >
                     Reset Filters
+                  </button>
+                )}
+                {(viewMode === 'classmates' || viewMode === 'explore_grid') && classFeedPosts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleModeChange('all_class')}
+                    className="rounded-xl border border-[#EFE2D9] bg-[#FFF9F5] px-4 py-2.5 text-sm font-semibold text-[#262626] hover:border-[#C13584]"
+                  >
+                    View All Class ({classFeedPosts.length})
                   </button>
                 )}
                 <button
@@ -541,13 +794,23 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
                   onClick={() => onSelectTab('planner')}
                   className="btn-brand-gradient inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
                 >
-                  Create Your First Post
+                  Create a Post
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
+          ) : viewMode === 'explore_grid' || (viewMode === 'cafe_profile' && profileLayout === 'grid') ? (
+            /* Instagram-Style 3-Column Photo Grid */
+            <section aria-label="Visual photo grid of posts">
+              <div className="mb-2.5 flex items-center justify-between text-xs text-[#665D58]">
+                <span>
+                  Showing <strong>{visiblePosts.length}</strong> post(s) · Click any tile to open, like, comment & leave peer feedback
+                </span>
+              </div>
+              {renderPhotoGrid(visiblePosts)}
+            </section>
           ) : (
-            /* Main Post Cards Stream */
+            /* Main Scrollable Post Cards Stream */
             <div className="space-y-6">
               {visiblePosts.map((post) => (
                 <PostPreviewCard
@@ -587,18 +850,36 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
                 </div>
               </div>
 
-              <div className="mt-4 rounded-2xl bg-[#FFF9F5] p-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#665D58]">Checklist guidance</span>
-                  <span className="font-bold text-[#262626]">{overallPercent}%</span>
+              <div className="mt-4 space-y-3 rounded-2xl bg-[#FFF9F5] p-3">
+                <div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[#665D58]">Posts aim (min {MIN_REQUIRED_POSTS})</span>
+                    <span className="font-bold text-[#262626]">
+                      {myPublishedPosts.length}/{MIN_REQUIRED_POSTS}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#EFE2D9]">
+                    <div
+                      className="bg-brand-gradient h-full rounded-full transition-all"
+                      style={{ width: `${postAimPercent}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#EFE2D9]">
-                  <div
-                    className="bg-brand-gradient h-full rounded-full transition-all"
-                    style={{ width: `${overallPercent}%` }}
-                  />
+
+                <div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[#665D58]">Overall journey guidance</span>
+                    <span className="font-bold text-[#262626]">{overallPercent}%</span>
+                  </div>
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#EFE2D9]">
+                    <div
+                      className="h-full rounded-full bg-[#38664E] transition-all"
+                      style={{ width: `${overallPercent}%` }}
+                    />
+                  </div>
                 </div>
-                <p className="mt-1.5 text-[11px] text-[#665D58]">
+
+                <p className="text-[11px] text-[#665D58]">
                   Objective: <strong className="text-[#262626]">{activeCampaign.primaryObjective}</strong>
                 </p>
               </div>
@@ -648,9 +929,9 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
             </section>
 
             {/* 3. Classmates' Recent Activity */}
-            <section className="rounded-3xl border border-[#E7DDD3] bg-white p-5 shadow-xs">
+            <section className="rounded-3xl border border-[#EFE2D9] bg-white p-5 shadow-xs">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-[#62524A]">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#665D58]">
                   Class Recent Activity
                 </h2>
                 <span className="text-[11px] font-medium text-[#8C7B71]">
@@ -659,20 +940,20 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
               </div>
 
               {recentActivity.length === 0 ? (
-                <p className="mt-3 text-xs text-[#62524A]">
+                <p className="mt-3 text-xs text-[#665D58]">
                   Recent posts, comments and peer reviews from your class will appear here.
                 </p>
               ) : (
                 <ul className="mt-3 space-y-3">
                   {recentActivity.map((item) => (
                     <li key={item.id} className="flex items-start gap-2.5 text-xs">
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F5EFE7] text-[#B85D3B]">
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FDEBF3] text-[#C13584]">
                         <MessageCircle className="h-3 w-3" aria-hidden="true" />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-[#241914]">
+                        <p className="text-[#262626]">
                           <strong className="font-semibold">{item.actor}</strong>{' '}
-                          <span className="text-[#62524A]">{item.summary}</span>
+                          <span className="text-[#665D58]">{item.summary}</span>
                         </p>
                         <p className="mt-0.5 text-[10px] text-[#8C7B71]">
                           {new Date(item.time).toLocaleString('en-GB', {
@@ -691,6 +972,38 @@ export const ClassFeedView: React.FC<ClassFeedViewProps> = ({ onSelectTab }) => 
           </div>
         </aside>
       </div>
+
+      {/* Lightbox Modal when clicking a tile in Explore Grid or My Café Grid */}
+      {modalPost && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#262626]/65 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Post preview from ${modalPost.cafeName}`}
+          onClick={() => setModalPostId(null)}
+        >
+          <div
+            className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setModalPostId(null)}
+              aria-label="Close post view"
+              className="absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-[#262626] shadow-md hover:bg-[#FDEBF3] hover:text-[#C13584]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <PostPreviewCard
+              post={modalPost}
+              analytics={analyticsByPost[modalPost.id]}
+              campaignObjective={objectiveByCampaignId[modalPost.campaignId]}
+              interactive
+              isSamplePreview={!isSupabaseMode && modalPost.id.startsWith('post-')}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

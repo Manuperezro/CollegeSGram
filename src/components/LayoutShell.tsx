@@ -17,6 +17,7 @@ import {
   KeyRound,
   LogOut,
   Menu,
+  PlayCircle,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -30,6 +31,7 @@ import { useApp } from '../lib/store';
 interface LayoutShellProps {
   activeTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
+  onOpenTour?: () => void;
   children: React.ReactNode;
 }
 
@@ -41,7 +43,12 @@ interface NavItem {
   badge?: string;
 }
 
-export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab, children }) => {
+export const LayoutShell: React.FC<LayoutShellProps> = ({
+  activeTab,
+  onSelectTab,
+  onOpenTour,
+  children,
+}) => {
   const {
     isSupabaseMode,
     currentUser,
@@ -343,6 +350,17 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ activeTab, onSelectTab
 
             {/* Right side account & role controls */}
             <div className="flex shrink-0 items-center gap-2">
+              {!isTeacher && onOpenTour && (
+                <button
+                  type="button"
+                  onClick={onOpenTour}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E1306C]/30 bg-[#FDEBF3] px-2.5 py-1.5 text-xs font-semibold text-[#9E245B] hover:bg-[#FDEBF3]/80"
+                  title="Open dynamic step-by-step student tutorial"
+                >
+                  <PlayCircle className="h-3.5 w-3.5 text-[#C13584]" aria-hidden="true" />
+                  <span className="hidden sm:inline">Guided Tour</span>
+                </button>
+              )}
               {!isSupabaseMode ? (
                 <div className="flex items-center gap-1.5">
                   <label htmlFor="top-demo-user-select" className="sr-only">

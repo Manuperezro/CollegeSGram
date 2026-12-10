@@ -13,22 +13,47 @@ import { VersionsReflectionView } from './components/VersionsReflectionView';
 import { EvidenceReportView } from './components/EvidenceReportView';
 import { TeacherHubView } from './components/TeacherHubView';
 import { TutorialGuideView } from './components/TutorialGuideView';
+import { DynamicStudentTour } from './components/DynamicStudentTour';
 import { SupabaseAuthGate } from './components/SupabaseAuthGate';
+
+const TOUR_STORAGE_KEY = 'campaign_studio_student_tour_seen_v1';
 
 const CampaignStudioWorkspace: React.FC = () => {
   const { currentUser, activeCampaign } = useApp();
   const [activeTab, setActiveTab] = useState<AppTab>(
     currentUser.role === 'teacher' || currentUser.role === 'admin' ? 'teacher' : 'dashboard',
   );
+  const [tourOpen, setTourOpen] = useState(false);
 
   useEffect(() => {
-    setActiveTab(currentUser.role === 'teacher' || currentUser.role === 'admin' ? 'teacher' : 'dashboard');
+    const isStaff = currentUser.role === 'teacher' || currentUser.role === 'admin';
+    setActiveTab(isStaff ? 'teacher' : 'dashboard');
+    if (!isStaff) {
+      try {
+        if (!window.localStorage.getItem(TOUR_STORAGE_KEY)) {
+          setTourOpen(true);
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
+    } else {
+      setTourOpen(false);
+    }
   }, [currentUser.id, currentUser.role]);
+
+  const handleCloseTour = () => {
+    setTourOpen(false);
+    try {
+      window.localStorage.setItem(TOUR_STORAGE_KEY, 'true');
+    } catch {
+      // Ignore storage restrictions
+    }
+  };
 
   const renderContent = () => {
     switch (activeTab) {
       case 'dashboard':
-        return <StudentDashboard onSelectTab={setActiveTab} />;
+        return <StudentDashboard onSelectTab={setActiveTab} onOpenTour={() => setTourOpen(true)} />;
       case 'setup':
         return <CampaignSetupView key={activeCampaign.id} />;
       case 'plan':
@@ -55,8 +80,17 @@ const CampaignStudioWorkspace: React.FC = () => {
   };
 
   return (
-    <LayoutShell activeTab={activeTab} onSelectTab={setActiveTab}>
+    <LayoutShell
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      onOpenTour={() => setTourOpen(true)}
+    >
       {renderContent()}
+      <DynamicStudentTour
+        open={tourOpen}
+        onClose={handleCloseTour}
+        onSelectTab={setActiveTab}
+      />
     </LayoutShell>
   );
 };

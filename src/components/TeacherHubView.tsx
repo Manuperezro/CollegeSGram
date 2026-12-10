@@ -20,8 +20,13 @@ import {
 } from 'lucide-react';
 import { AppTab } from '../types/campaign';
 import { useApp } from '../lib/store';
-import { computeStageProgress } from '../lib/progressUtils';
+import {
+  computeCriteriaEvidenceReadiness,
+  computeStageProgress,
+  MIN_REQUIRED_POSTS,
+} from '../lib/progressUtils';
 import { aggregateCampaignMetrics } from '../lib/simulationEngine';
+import { StudentWorkInspector } from './StudentWorkInspector';
 
 interface TeacherHubViewProps {
   onInspectCampaign: (tab: AppTab) => void;
@@ -57,6 +62,7 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({ onInspectCampaig
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [inspectingCampaignId, setInspectingCampaignId] = useState<string | null>(null);
 
   const activeClass = classes.find((c) => c.id === selectedClassId) || classes[0];
 
@@ -156,6 +162,26 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({ onInspectCampaig
     () => allStudents.filter((s) => !enrolledStudentIds.has(s.id)),
     [allStudents, enrolledStudentIds],
   );
+
+  // If teacher clicked "Inspect Full Work" on a student, render the dedicated Student Work Inspector
+  const inspectingCampaign = inspectingCampaignId
+    ? campaigns.find((c) => c.id === inspectingCampaignId)
+    : undefined;
+
+  if (inspectingCampaign) {
+    const studentPosts = posts.filter((p) => p.campaignId === inspectingCampaign.id);
+    const studentClass = classes.find((c) => c.id === inspectingCampaign.classId);
+    return (
+      <StudentWorkInspector
+        campaign={inspectingCampaign}
+        classroom={studentClass}
+        posts={studentPosts}
+        analyticsByPost={analyticsByPost}
+        onClose={() => setInspectingCampaignId(null)}
+        onToggleModeratePost={toggleModeratePost}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -454,22 +480,42 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({ onInspectCampaig
               {activeClass.memberIds.map((studentId) => {
                 const student = users[studentId];
                 const studentName = student?.fullName || `Student (${studentId.slice(0, 6)})`;
+                const studentCamp = campaigns.find((c) => c.ownerId === studentId);
+                const studentPosts = studentCamp
+                  ? posts.filter((p) => p.campaignId === studentCamp.id && p.status === 'published')
+                  : [];
                 return (
                   <div
                     key={studentId}
-                    className="flex flex-col justify-between gap-2 rounded-xl border border-[#E6DCD2] bg-[#FAF7F2] px-4 py-3 text-xs sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-2 rounded-xl border border-[#EFE2D9] bg-[#FFF9F5] px-4 py-3 text-xs sm:flex-row sm:items-center"
                   >
                     <div className="flex items-center gap-2.5">
                       <span
                         className="flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-bold text-white"
-                        style={{ backgroundColor: student?.avatarColour || '#B85D3B' }}
+                        style={{ backgroundColor: student?.avatarColour || '#C13584' }}
                       >
                         {student?.avatarInitials || 'ST'}
                       </span>
-                      <span className="font-bold text-[#2C1E18]">{studentName}</span>
+                      <div>
+                        <span className="font-bold text-[#262626]">{studentName}</span>
+                        <span className="ml-2 text-[11px] text-[#665D58]">
+                          {studentCamp
+                            ? `${studentCamp.cafeProfile.cafeName} · ${studentPosts.length}/${MIN_REQUIRED_POSTS} posts`
+                            : 'Has not started campaign yet'}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {studentCamp && (
+                        <button
+                          type="button"
+                          onClick={() => setInspectingCampaignId(studentCamp.id)}
+                          className="btn-brand-gradient inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                        >
+                          <Eye className="h-3.5 w-3.5" /> Inspect Full Work
+                        </button>
+                      )}
                       {otherClasses.length > 0 && (
                         <div className="flex items-center gap-1.5">
                           <ArrowRightLeft className="h-3.5 w-3.5 text-[#5F5048]" />
@@ -523,54 +569,72 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({ onInspectCampaig
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px] border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#E6DCD2] bg-[#FAF7F2] uppercase tracking-wider text-[#5F5048]">
+                <tr className="border-b border-[#EFE2D9] bg-[#FFF9F5] uppercase tracking-wider text-[#665D58]">
                   <th className="px-3 py-2.5">Student & Café</th>
-                  <th className="px-3 py-2.5">Version Stage</th>
-                  <th className="px-3 py-2.5">Checklist Guidance</th>
-                  <th className="px-3 py-2.5">Posts (Pub/Total)</th>
-                  <th className="px-3 py-2.5">Sim Clicks</th>
-                  <th className="px-3 py-2.5">Inspect Evidence</th>
+                  <th className="px-3 py-2.5">Posts Aim (Min {MIN_REQUIRED_POSTS})</th>
+                  <th className="px-3 py-2.5">Criteria Evidence (B.P3–BC.D3)</th>
+                  <th className="px-3 py-2.5">Sim Clicks / Reach</th>
+                  <th className="px-3 py-2.5">Inspect Full Portfolio</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E6DCD2]">
+              <tbody className="divide-y divide-[#EFE2D9]">
                 {classCampaigns.map((camp) => {
                   const cPosts = posts.filter((p) => p.campaignId === camp.id);
                   const pubPosts = cPosts.filter((p) => p.status === 'published');
-                  const stages = computeStageProgress(camp, cPosts);
-                  const avgPct = Math.round(stages.reduce((s, st) => s + st.percent, 0) / stages.length);
+                  const criteriaList = computeCriteriaEvidenceReadiness(camp, cPosts);
+                  const criteriaPct = Math.round(
+                    criteriaList.reduce((s, c) => s + c.percent, 0) / Math.max(1, criteriaList.length),
+                  );
+                  const postPct = Math.min(100, Math.round((pubPosts.length / MIN_REQUIRED_POSTS) * 100));
                   const simTotals = aggregateCampaignMetrics(
                     pubPosts.map((p) => analyticsByPost[p.id]).filter(Boolean),
                   );
                   return (
-                    <tr key={camp.id} className="hover:bg-[#FAF7F2]/60">
+                    <tr key={camp.id} className="hover:bg-[#FFF9F5]">
                       <td className="px-3 py-3">
-                        <p className="font-bold text-[#2C1E18]">{camp.ownerName}</p>
-                        <p className="text-[#5F5048]">{camp.cafeProfile.cafeName}</p>
+                        <p className="font-bold text-[#262626]">{camp.ownerName}</p>
+                        <p className="text-[#665D58]">{camp.cafeProfile.cafeName}</p>
+                        <p className="text-[10px] font-semibold text-[#C13584]">{camp.currentVersionLabel}</p>
                       </td>
-                      <td className="px-3 py-3 font-semibold text-[#1E2D45]">{camp.currentVersionLabel}</td>
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-2">
-                          <div className="h-2 w-24 overflow-hidden rounded-full bg-[#E6DCD2]">
-                            <div className="h-full rounded-full bg-[#3D6B52]" style={{ width: `${avgPct}%` }} />
+                          <div className="h-2 w-24 overflow-hidden rounded-full bg-[#EFE2D9]">
+                            <div
+                              className={`h-full rounded-full ${
+                                pubPosts.length >= MIN_REQUIRED_POSTS ? 'bg-[#38664E]' : 'bg-brand-gradient'
+                              }`}
+                              style={{ width: `${postPct}%` }}
+                            />
                           </div>
-                          <span className="font-semibold">{avgPct}%</span>
+                          <span className="font-bold text-[#262626]">
+                            {pubPosts.length}/{MIN_REQUIRED_POSTS}
+                          </span>
                         </div>
+                        <p className="mt-0.5 text-[10px] text-[#665D58]">{cPosts.length} total planned</p>
                       </td>
                       <td className="px-3 py-3">
-                        {pubPosts.length} / {cPosts.length}
+                        <div className="flex items-center gap-2">
+                          <div className="h-2 w-24 overflow-hidden rounded-full bg-[#EFE2D9]">
+                            <div className="bg-brand-gradient h-full rounded-full" style={{ width: `${criteriaPct}%` }} />
+                          </div>
+                          <span className="font-bold text-[#262626]">{criteriaPct}%</span>
+                        </div>
+                        <p className="mt-0.5 text-[10px] text-[#665D58]">
+                          {criteriaList.filter((c) => c.status === 'ready').length}/9 criteria ready
+                        </p>
                       </td>
-                      <td className="px-3 py-3 font-bold text-[#B85D3B]">{simTotals.websiteClicks} (sim)</td>
+                      <td className="px-3 py-3">
+                        <p className="font-bold text-[#C13584]">{simTotals.websiteClicks} clicks</p>
+                        <p className="text-[10px] text-[#665D58]">{simTotals.estimatedReach} reach (sim)</p>
+                      </td>
                       <td className="px-3 py-3">
                         <div className="flex flex-wrap gap-1.5">
                           <button
                             type="button"
-                            onClick={() => {
-                              setActiveCampaignId(camp.id);
-                              onInspectCampaign('dashboard');
-                            }}
-                            className="rounded-lg border border-[#D8CBBF] bg-white px-2.5 py-1 font-semibold text-[#2C1E18] hover:border-[#B85D3B]"
+                            onClick={() => setInspectingCampaignId(camp.id)}
+                            className="btn-brand-gradient rounded-lg px-3 py-1.5 font-semibold"
                           >
-                            Campaign
+                            View Full Work
                           </button>
                           <button
                             type="button"
@@ -578,9 +642,9 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({ onInspectCampaig
                               setActiveCampaignId(camp.id);
                               onInspectCampaign('report');
                             }}
-                            className="rounded-lg bg-[#1E2D45] px-2.5 py-1 font-semibold text-white hover:bg-[#152236]"
+                            className="rounded-lg border border-[#EFE2D9] bg-white px-2.5 py-1.5 font-semibold text-[#262626] hover:border-[#C13584]"
                           >
-                            Evidence
+                            Report
                           </button>
                         </div>
                       </td>

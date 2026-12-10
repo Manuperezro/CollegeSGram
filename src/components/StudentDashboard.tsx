@@ -14,6 +14,7 @@ import {
   FlaskConical,
   Info,
   MousePointerClick,
+  PlayCircle,
   Plus,
   Send,
   Sparkles,
@@ -22,14 +23,19 @@ import {
 import { AppTab } from '../types/campaign';
 import { resolveAssetUrl, SIMULATED_PLATFORMS } from '../lib/constants';
 import { useApp } from '../lib/store';
-import { computeStageProgress } from '../lib/progressUtils';
+import {
+  computeCriteriaEvidenceReadiness,
+  computeStageProgress,
+  MIN_REQUIRED_POSTS,
+} from '../lib/progressUtils';
 import { aggregateCampaignMetrics, getPrimaryMetricForObjective } from '../lib/simulationEngine';
 
 interface StudentDashboardProps {
   onSelectTab: (tab: AppTab) => void;
+  onOpenTour?: () => void;
 }
 
-export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab }) => {
+export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab, onOpenTour }) => {
   const {
     currentUser,
     currentClass,
@@ -47,11 +53,17 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
   const [formError, setFormError] = useState('');
 
   const stages = computeStageProgress(activeCampaign, activeCampaignPosts);
+  const criteria = computeCriteriaEvidenceReadiness(activeCampaign, activeCampaignPosts);
   const overallPercent = Math.round(stages.reduce((s, st) => s + st.percent, 0) / stages.length);
   const readyCount = stages.filter((s) => s.status === 'ready').length;
   const nextStage = stages.find((s) => s.status !== 'ready') || stages[stages.length - 1];
 
   const publishedPosts = activeCampaignPosts.filter((p) => p.status === 'published');
+  const postAimPercent = Math.min(100, Math.round((publishedPosts.length / MIN_REQUIRED_POSTS) * 100));
+  const criteriaAvgPercent = Math.round(
+    criteria.reduce((sum, c) => sum + c.percent, 0) / Math.max(1, criteria.length),
+  );
+  const criteriaReadyCount = criteria.filter((c) => c.status === 'ready').length;
   const publishedAnalytics = publishedPosts.map((p) => analyticsByPost[p.id]).filter(Boolean);
   const totals = aggregateCampaignMetrics(publishedAnalytics);
   const primaryKpi = getPrimaryMetricForObjective(activeCampaign.primaryObjective);
@@ -122,6 +134,16 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
           </div>
 
           <div className="flex flex-wrap gap-2.5">
+            {onOpenTour && (
+              <button
+                type="button"
+                onClick={onOpenTour}
+                className="inline-flex items-center gap-1.5 rounded-2xl border border-[#E1306C]/30 bg-[#FDEBF3] px-3.5 py-2.5 text-sm font-semibold text-[#9E245B] hover:bg-[#FDEBF3]/80"
+              >
+                <PlayCircle className="h-4 w-4 text-[#C13584]" aria-hidden="true" />
+                Step-by-Step Tour
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onSelectTab('feed')}
@@ -173,18 +195,20 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-3xl border border-[#E7DDD3] bg-white p-5 shadow-xs">
+          <div className="rounded-3xl border border-[#EFE2D9] bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#62524A]">Published Posts</p>
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F5EFE7] text-[#B85D3B]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#665D58]">Published Posts</p>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FDEBF3] text-[#C13584]">
                 <Send className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="mt-3 text-2xl font-bold text-[#241914]">
+            <p className="mt-3 text-2xl font-bold text-[#262626]">
               {publishedPosts.length}{' '}
-              <span className="text-sm font-medium text-[#62524A]">of {activeCampaignPosts.length} planned</span>
+              <span className="text-sm font-medium text-[#665D58]">/ {MIN_REQUIRED_POSTS} min aim</span>
             </p>
-            <p className="mt-1 text-xs text-[#62524A]">Across {activeCampaign.platforms.length} chosen platform(s)</p>
+            <p className="mt-1 text-xs text-[#665D58]">
+              {activeCampaignPosts.length} planned across {activeCampaign.platforms.length} platform(s)
+            </p>
           </div>
 
           <div className="rounded-3xl border border-[#EFE2D9] bg-white p-5 shadow-xs">
@@ -219,6 +243,111 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onSelectTab 
             <p className="mt-3 text-sm font-bold text-[#38664E]">{primaryKpi.title}</p>
             <p className="mt-1 line-clamp-2 text-xs text-[#62524A]">{activeCampaign.primaryObjective}</p>
           </div>
+        </div>
+      </section>
+
+      {/* Campaign Completion Aim: Minimum 10 Posts & Unit 8 Criteria Evidence Progress */}
+      <section
+        aria-labelledby="aim-tracker-heading"
+        className="rounded-3xl border border-[#EFE2D9] bg-white p-6 shadow-xs space-y-5"
+      >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 id="aim-tracker-heading" className="font-display text-xl font-bold text-[#262626]">
+              Campaign Aim & Unit 8 Evidence Progress
+            </h2>
+            <p className="mt-0.5 text-xs text-[#665D58]">
+              Track your minimum {MIN_REQUIRED_POSTS}-post campaign target and evidence coverage across B.P3 – BC.D3.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 self-start rounded-full border border-[#EFE2D9] bg-[#FFF9F5] px-3 py-1 text-[11px] font-semibold text-[#665D58] sm:self-auto">
+            <Info className="h-3.5 w-3.5 text-[#C13584]" aria-hidden="true" />
+            Guidance only — does not award a grade
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {/* Bar 1: Minimum 10 Posts Aim */}
+          <div className="rounded-2xl border border-[#EFE2D9] bg-[#FFF9F5] p-4">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-[#262626]">
+                Minimum Campaign Posts Aim ({MIN_REQUIRED_POSTS} published)
+              </span>
+              <span className="font-bold text-[#C13584]">
+                {publishedPosts.length} / {MIN_REQUIRED_POSTS} ({postAimPercent}%)
+              </span>
+            </div>
+            <div className="mt-2 h-3 overflow-hidden rounded-full bg-[#EFE2D9]">
+              <div
+                className="bg-brand-gradient h-full rounded-full transition-all"
+                style={{ width: `${postAimPercent}%` }}
+              />
+            </div>
+            <div className="mt-2 flex items-center justify-between text-[11px] text-[#665D58]">
+              <span>
+                {publishedPosts.length >= MIN_REQUIRED_POSTS
+                  ? 'Minimum 10-post target reached — keep refining quality!'
+                  : `${MIN_REQUIRED_POSTS - publishedPosts.length} more published post(s) to reach the 10-post aim.`}
+              </span>
+              <button
+                type="button"
+                onClick={() => onSelectTab('planner')}
+                className="font-bold text-[#C13584] hover:underline"
+              >
+                Add post →
+              </button>
+            </div>
+          </div>
+
+          {/* Bar 2: Unit 8 Criteria Evidence Coverage */}
+          <div className="rounded-2xl border border-[#EFE2D9] bg-[#FFF9F5] p-4">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-[#262626]">
+                Unit 8 Criteria Evidence Coverage (B.P3 – BC.D3)
+              </span>
+              <span className="font-bold text-[#38664E]">
+                {criteriaAvgPercent}% ({criteriaReadyCount}/{criteria.length} ready)
+              </span>
+            </div>
+            <div className="mt-2 h-3 overflow-hidden rounded-full bg-[#EFE2D9]">
+              <div
+                className="h-full rounded-full bg-[#38664E] transition-all"
+                style={{ width: `${criteriaAvgPercent}%` }}
+              />
+            </div>
+            <div className="mt-2 flex items-center justify-between text-[11px] text-[#665D58]">
+              <span>Covers planning, posts, analytics, AI/peer review & reflection.</span>
+              <button
+                type="button"
+                onClick={() => onSelectTab('report')}
+                className="font-bold text-[#38664E] hover:underline"
+              >
+                View report →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Compact Criteria Pill Grid */}
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
+          {criteria.map((c) => {
+            const chipClass =
+              c.status === 'ready'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : c.status === 'in_progress'
+                  ? 'border-[#E1306C]/25 bg-[#FDEBF3]/60 text-[#9E245B]'
+                  : 'border-[#EFE2D9] bg-[#FFF9F5] text-[#665D58]';
+            return (
+              <div
+                key={c.code}
+                title={`${c.code} — ${c.label}: ${c.summary}`}
+                className={`rounded-xl border px-2.5 py-2 text-center ${chipClass}`}
+              >
+                <span className="block text-xs font-bold">{c.code}</span>
+                <span className="block text-[10px] font-semibold opacity-85">{c.percent}%</span>
+              </div>
+            );
+          })}
         </div>
       </section>
 
